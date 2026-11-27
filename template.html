@@ -2234,7 +2234,14 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const meta = allB[b] || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
     const eng = S.engine || FALLBACK_SETTINGS;
     const cfg = epDraft[b] || (eng.backends && eng.backends[b]) || {};
-    $('ep-tabs').innerHTML = Object.keys(allB).map((id) => '<button type="button" data-eb="' + esc(id) + '"' + (id === b ? ' class="on"' : '') + '>' + esc(allB[id].label) + '</button>').join('');
+    const tabs = $('ep-tabs');
+    const ids = Object.keys(allB);
+    const btns = [...tabs.querySelectorAll('[data-eb]')];
+    if (btns.length === ids.length && btns.every((el, i) => el.dataset.eb === ids[i] && el.textContent === allB[ids[i]].label)) {
+      btns.forEach((el) => el.classList.toggle('on', el.dataset.eb === b));
+    } else {
+      tabs.innerHTML = ids.map((id) => '<button type="button" data-eb="' + esc(id) + '"' + (id === b ? ' class="on"' : '') + '>' + esc(allB[id].label) + '</button>').join('');
+    }
     const models = Array.isArray(meta.models) ? meta.models : [meta.defaultModel || ''];
     const curModel = cfg.model != null ? cfg.model : (meta.defaultModel || '');
     const inPreset = models.includes(curModel);
@@ -2257,6 +2264,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('ep-ovr').hidden = !(ov.backend || ov.model || ov.effort);
     $('ep-err').hidden = true;
     $('ep-err').textContent = '';
+    positionEnginePop();
   }
   function saveEngineDraft() {
     const model = $('ep-model-sel').value === '__custom__' ? $('ep-model-custom').value.trim() : $('ep-model-sel').value;
@@ -2265,19 +2273,24 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (epSelected === 'codex') d.sandbox = $('ep-sandbox').value;
     epDraft[epSelected] = d;
   }
-  function openEnginePop() {
-    for (const k of Object.keys(epDraft)) delete epDraft[k];
-    fillEngineForm((S.engine && S.engine.backend) || 'claude');
+  function positionEnginePop() {
     const pop = $('epop');
-    pop.hidden = false;
+    if (pop.hidden) return;
     const r = $('btn-engine').getBoundingClientRect();
     const w = pop.offsetWidth;
     const h = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
-    pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    pop.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6)) + 'px';
+  }
+  function openEnginePop() {
+    for (const k of Object.keys(epDraft)) delete epDraft[k];
+    fillEngineForm((S.engine && S.engine.backend) || 'claude');
+    $('epop').hidden = false;
+    positionEnginePop();
   }
   function closeEnginePop() { $('epop').hidden = true; }
   $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
+  $('epop').addEventListener('click', (e) => { e.stopPropagation(); });
   $('ep-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eb]');
     if (!b || b.dataset.eb === epSelected) return;
@@ -2287,8 +2300,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   $('ep-model-sel').addEventListener('change', () => {
     const custom = $('ep-model-sel').value === '__custom__';
     $('ep-model-custom').hidden = !custom;
+    positionEnginePop();
     if (custom) $('ep-model-custom').focus();
   });
+  window.addEventListener('resize', positionEnginePop);
   $('epop').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!/^https?:$/.test(location.protocol) || !S.sample) { $('ep-err').textContent = '没连上本机服务，现在不能修改设置。'; $('ep-err').hidden = false; return; }
