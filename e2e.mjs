@@ -4,13 +4,35 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const [base, q, outDir, waitSec = '150'] = process.argv.slice(2);
-const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chrome = process.env.CHROME || [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].find((p) => fs.existsSync(p));
+if (!chrome) {
+  console.error('找不到 Chrome。装好 Chrome，或者用环境变量 CHROME 指定路径。');
+  process.exit(1);
+}
+fs.mkdirSync(outDir, { recursive: true });
+const port = process.env.E2E_PORT || '9333';
 const prof = fs.mkdtempSync(outDir + '/prof-');
-const p = spawn(chrome, ['--headless=new', '--remote-debugging-port=9333', '--user-data-dir=' + prof, '--window-size=1500,950', 'about:blank'], { stdio: 'ignore' });
+const p = spawn(chrome, [
+  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  `--remote-debugging-port=${port}`, '--user-data-dir=' + prof, '--window-size=1500,950', 'about:blank',
+], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs;
-for (let i = 0; i < 50; i++) { try { tabs = await (await fetch('http://127.0.0.1:9333/json')).json(); if (tabs.length) break; } catch {} await sleep(200); }
-const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
+for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.length) break; } catch {} await sleep(200); }
+const pageTab = Array.isArray(tabs) ? tabs.find((t) => t.type === 'page') : null;
+if (!pageTab) {
+  console.error('没连上无头 Chrome 的调试端口。');
+  p.kill();
+  fs.rmSync(prof, { recursive: true, force: true });
+  process.exit(1);
+}
+const ws = new WebSocket(pageTab.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener('open', r));
 let id = 0; const pend = new Map();
 ws.addEventListener('message', (m) => { const o = JSON.parse(m.data); if (o.id && pend.has(o.id)) { pend.get(o.id)(o.result); pend.delete(o.id); } });

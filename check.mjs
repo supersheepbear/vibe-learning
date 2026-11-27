@@ -449,7 +449,7 @@ const runner = `<script>
     () => {
       const bar = document.getElementById('selbar');
       if (bar.hidden) { out.push({ where: '标记', kind: '在问题里选中文字后没出工具条', detail: '' }); return; }
-      if (bar.querySelector('[data-sb="note"]')) out.push({ where: '标记', kind: '问题里的工具条不该有「问 Claude」', detail: '' });
+      if (bar.querySelector('[data-sb="note"]')) out.push({ where: '标记', kind: '问题里的工具条不该有「追问」', detail: '' });
       const n = question().querySelectorAll('mark.hl').length;
       bar.querySelector('[data-sb="mark"]').click();
       if (question().querySelectorAll('mark.hl').length <= n) out.push({ where: '标记', kind: '在问题里点「标记」没标上', detail: '' });
@@ -668,6 +668,31 @@ const runner = `<script>
       if (document.querySelector('#rail .card[data-t="zz-t1"], #stream .toc .toc-i[data-go="zz-t1"], #main .cm[data-t="zz-t1"]')) out.push({ where: '删除备注', kind: '点两下「删除」，卡片、目录里的那一页或原文的划线还在', detail: '' });
       if (!document.querySelector('#main .qa[data-qa="zz-check"]')) out.push({ where: '删除备注', kind: '删了备注，原来的回答也不见了', detail: '' });
       checkStream('删除备注以后');
+    },
+    () => {
+      // 后端切换胶囊和浮层：能在各个视口正常打开、切换后端表单、不超出屏幕、按 Esc 关闭
+      const btn = document.getElementById('btn-engine');
+      const pop = document.getElementById('epop');
+      if (!btn || btn.offsetParent === null) { out.push({ where: '后端切换', kind: '顶栏没有后端切换按钮', detail: '' }); return; }
+      if (btn.getBoundingClientRect().right > innerWidth + 1) out.push({ where: '后端切换', kind: '后端切换按钮超出了窗口', detail: '' });
+      btn.click();
+      if (!pop || pop.hidden) { out.push({ where: '后端切换', kind: '点后端切换按钮没打开浮层', detail: '' }); return; }
+      const r = pop.getBoundingClientRect();
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push({ where: '后端切换', kind: '后端切换浮层超出了窗口', detail: Math.round(r.left) + ',' + Math.round(r.right) + '/' + innerWidth });
+      const agyTab = pop.querySelector('[data-eb="agy"]');
+      if (!agyTab) out.push({ where: '后端切换', kind: '浮层里缺少 Antigravity 选项', detail: '' });
+      else {
+        agyTab.click();
+        if (document.getElementById('ep-agy').hidden) out.push({ where: '后端切换', kind: '切到 Antigravity 后没显示对应选项', detail: '' });
+      }
+      const codexTab = pop.querySelector('[data-eb="codex"]');
+      if (!codexTab) out.push({ where: '后端切换', kind: '浮层里缺少 Codex 选项', detail: '' });
+      else {
+        codexTab.click();
+        if (document.getElementById('ep-codex').hidden) out.push({ where: '后端切换', kind: '切到 Codex 后没显示权限选项', detail: '' });
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      if (!pop.hidden) out.push({ where: '后端切换', kind: '按 Esc 没关上后端切换浮层', detail: '' });
     },
   ];
   let i = 0;

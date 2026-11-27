@@ -546,6 +546,19 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* 后端切换胶囊和浮层 */
+.epill { border-radius: 999px; font-size: 12.5px; padding: 4px 11px; color: var(--ink-2); max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epop { position: fixed; z-index: 70; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--shadow); font-size: 13px; }
+.epop-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; background: var(--paper); border: 1px solid var(--rule); border-radius: 9px; margin-bottom: 10px; }
+.epop-tabs button { border: 0; background: none; border-radius: 6px; padding: 5px 4px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.epop-tabs button.on { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(22, 32, 43, .08); }
+.epop-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+.epop-row label { font-size: 12px; color: var(--ink-3); }
+.epop-row select, .epop-row input[type="text"] { width: 100%; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper); color: var(--ink); padding: 5px 8px; font: inherit; font-size: 13px; }
+.epop-chk { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; margin-bottom: 7px; }
+.epop-hint { margin: 0 0 8px; font-size: 12px; color: var(--ink-3); line-height: 1.45; }
+.epop-err { margin: 0 0 8px; font-size: 12px; color: var(--r-contrast); line-height: 1.45; }
+.epop-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 </style>
 
 <div class="app" id="app">
@@ -557,6 +570,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     <button type="button" class="btn" id="btn-video" hidden>视频</button>
     <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>复述</button>
     <button type="button" class="btn" id="btn-map" title="所有页和问题画成一张地图">地图</button>
+    <button type="button" class="btn epill" id="btn-engine" title="切换命令行 AI 后端">Claude Code · opus</button>
   </header>
 
   <section class="view" aria-label="问答">
@@ -577,6 +591,22 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 </div>
 <div class="selbar" id="selbar" role="toolbar" aria-label="选中的这段" hidden></div>
 <div class="cpop" id="cpop" role="menu" aria-label="给这一页标颜色" hidden></div>
+<form class="epop" id="epop" hidden>
+  <div class="epop-tabs" id="ep-tabs"></div>
+  <div class="epop-row"><label for="ep-model-sel">模型</label><select id="ep-model-sel"></select><input type="text" id="ep-model-custom" maxlength="120" placeholder="输入模型名称" hidden></div>
+  <div class="epop-row"><label for="ep-effort">思考力度</label><select id="ep-effort"></select></div>
+  <div id="ep-agy" hidden>
+    <label class="epop-chk"><input type="checkbox" id="ep-aswap">通过 aswap 运行</label>
+    <div class="epop-row"><label for="ep-account">aswap 账号（可选）</label><input type="text" id="ep-account" maxlength="120" placeholder="留空用当前账号"></div>
+    <label class="epop-chk"><input type="checkbox" id="ep-write">允许写入项目 files/ 目录</label>
+  </div>
+  <div id="ep-codex" hidden>
+    <div class="epop-row"><label for="ep-sandbox">权限模式</label><select id="ep-sandbox"><option value="read-only">只读（默认）</option><option value="workspace-write">允许写入并联网</option></select></div>
+  </div>
+  <p class="epop-hint" id="ep-ovr" hidden>部分选项正由启动环境变量固定，保存后将在未固定时生效。</p>
+  <p class="epop-err" id="ep-err" hidden></p>
+  <div class="epop-foot"><button type="submit" class="btn primary sm" id="ep-save">保存</button></div>
+</form>
 <div class="modal" id="modal" hidden><div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><b id="modal-title"></b><button type="button" class="btn sm" id="modal-close">关闭</button></div><div class="modal-body" id="modal-body"></div></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="vid" id="vid" hidden><div class="vid-head" id="vid-head"><b id="vid-title">视频</b><button type="button" class="btn sm" id="vid-size">放大</button><button type="button" class="btn sm" id="vid-close">关闭</button></div><video id="vid-el" controls preload="none" playsinline></video></div>
@@ -608,15 +638,27 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 
   const KINDS = { draw: '图', steps: '一步步的图', tree: '组成', web: '关系', flow: '流程', compare: '对比', cause: '因果', analogy: '类比', layers: '分层', instance: '实物', timeline: '历史', scale: '尺度', formula: '公式' };
   const REL = { contains: '包含', partOf: '属于', isa: '是一种', kind: '它的一种', needs: '依赖', usedBy: '被依赖', causes: '导致', because: '起因', contrast: '对比', extends: '延伸', example: '例子' };
-  const ERR = {
-    no_cli: '这台电脑上找不到 claude 命令。装好 Claude Code 后，重新打开学习页。',
-    service_down: '连不上本机服务，它可能关了。点一下 Vibe Learning 图标，或者在 Claude Code 里打 /vibe-learning，再回来问。',
-    rate_limited: 'Claude 现在太忙，或者你的用量到上限了。过一会儿再试。',
-    session_expired: 'Claude Code 没有登录。在终端运行 claude 登录一次，再回来问。',
-    prompt_too_large: '这次带的材料太长了。换个更具体的问题试试。',
-    network: '连不上 Claude。先看看终端里的 Claude Code 能不能用；上网要开代理的话，打开代理再问一次。',
-    upstream_error: '连接中断了。再问一次试试。',
+  const FALLBACK_BACKENDS = {
+    claude: { id: 'claude', label: 'Claude Code', cli: 'claude', defaultModel: 'opus', defaultEffort: 'high', models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    codex: { id: 'codex', label: 'Codex', cli: 'codex', defaultModel: '', defaultEffort: 'high', models: ['', 'gpt-6.1-sol', 'gpt-6.2-sol'], efforts: ['low', 'medium', 'high', 'xhigh'] },
   };
+  const FALLBACK_SETTINGS = { backend: 'claude', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };
+  function errText(code, backendId) {
+    const b = backendId || (S.engine && S.engine.backend) || 'claude';
+    const meta = (S.backends && S.backends[b]) || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
+    if (code === 'no_cli') return '这台电脑上找不到 ' + meta.cli + ' 命令。装好 ' + meta.label + ' 后，重新打开学习页。';
+    if (code === 'service_down') return '连不上本机服务，它可能关了。先启动 Vibe Learning 服务，再回来问。';
+    if (code === 'rate_limited') return meta.label + ' 现在太忙，或者你的用量到上限了。过一会儿再试。';
+    if (code === 'session_expired') {
+      if (b === 'agy') return 'Antigravity 没有登录。在终端运行 agy 登录一次（或用 aswap 切好账号），再回来问。';
+      if (b === 'codex') return 'Codex 没有登录。在终端运行 codex 登录一次，再回来问。';
+      return 'Claude Code 没有登录。在终端运行 claude 登录一次，再回来问。';
+    }
+    if (code === 'prompt_too_large') return '这次带的材料太长了。换个更具体的问题试试。';
+    if (code === 'network') return '连不上 ' + meta.label + '。先看看终端里的 ' + meta.cli + ' 能不能用；需要代理的话，打开代理再问一次。';
+    return '连接中断了。再问一次试试。';
+  }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   if (window.DOMPurify) {
@@ -651,6 +693,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     inputs: {}, // 各张备注卡片里打了一半的字
     open: new Set(), // 课程里点开的折叠块（老师原话、自测题的答案）：重画后还开着
     stepAt: {}, // 一步步的图现在在第几步：重画后还在那一步
+    engine: FALLBACK_SETTINGS,
+    backends: FALLBACK_BACKENDS,
   };
 
   // ---------- 图：每种一个画法 ----------
@@ -1076,7 +1120,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // ---------- 问 ----------
   function ready() {
     if (S.sample === undefined) { toast('正在连接本机服务，稍等一下。'); return false; }
-    if (!S.sample) { toast('现在用不了网页里的 Claude。在终端里对 Claude Code 说「打开学习页」，从它打开的页面来问。'); return false; }
+    if (!S.sample) { toast('现在连不上本机服务，先启动 Vibe Learning 服务再回来问。'); return false; }
     if (S.pending) { toast('上一个问题还在回答，等它答完。'); return false; }
     return true;
   }
@@ -1121,7 +1165,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         else if (!$('ask-input').value) { $('ask-input').value = question; autosize(); }
         renderStream();
       }
-      if (code !== 'cancelled') toast(ERR[code] || ERR.upstream_error);
+      if (code !== 'cancelled') toast(errText(code, e && e.backend));
     } finally {
       clearInterval(tick);
       if (S.pending === p) S.pending = null;
@@ -1721,7 +1765,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('ask-input').disabled = off;
     // 这里只放状态（连接中、连不上、正在回答），不放操作说明
     $('ask-status').textContent = S.sample === undefined ? '正在连接本机服务…'
-      : off ? '没连上本机服务，只能看，不能问。在终端里对 Claude Code 说「打开学习页」。'
+      : off ? '没连上本机服务，只能看，不能问。先启动 Vibe Learning 服务。'
       : busy ? '回答中 · ' + statusText()
       : '';
     $('ask-status').hidden = !$('ask-status').textContent;
@@ -1826,7 +1870,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function showBar(info, rect) {
     SB = info;
-    bar.innerHTML = (info.in === 'q' ? '' : '<button type="button" data-sb="note">问 Claude</button>') + (info.mark != null ? '<button type="button" data-sb="unmark">取消标记</button>' : '<button type="button" data-sb="mark">标记</button>');
+    bar.innerHTML = (info.in === 'q' ? '' : '<button type="button" data-sb="note">追问</button>') + (info.mark != null ? '<button type="button" data-sb="unmark">取消标记</button>' : '<button type="button" data-sb="mark">标记</button>');
     bar.hidden = false;
     const w = bar.offsetWidth;
     const h = bar.offsetHeight;
@@ -2171,9 +2215,103 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   $('map-close').addEventListener('click', closeMap);
   $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeMap(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeEnginePop(); closeMap(); } });
+
+  // ---------- 命令行 AI 后端切换 ----------
+  let epSelected = 'claude';
+  const epDraft = {};
+  function renderEngineBtn() {
+    const eng = S.engine || FALLBACK_SETTINGS;
+    const b = eng.backend || 'claude';
+    const meta = (S.backends && S.backends[b]) || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
+    const cfg = (eng.backends && eng.backends[b]) || {};
+    const m = cfg.model ? cfg.model : (b === 'codex' ? '默认' : meta.defaultModel);
+    $('btn-engine').textContent = meta.label + (m ? ' · ' + m : '');
+  }
+  function fillEngineForm(b) {
+    epSelected = b;
+    const allB = S.backends || FALLBACK_BACKENDS;
+    const meta = allB[b] || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
+    const eng = S.engine || FALLBACK_SETTINGS;
+    const cfg = epDraft[b] || (eng.backends && eng.backends[b]) || {};
+    $('ep-tabs').innerHTML = Object.keys(allB).map((id) => '<button type="button" data-eb="' + esc(id) + '"' + (id === b ? ' class="on"' : '') + '>' + esc(allB[id].label) + '</button>').join('');
+    const models = Array.isArray(meta.models) ? meta.models : [meta.defaultModel || ''];
+    const curModel = cfg.model != null ? cfg.model : (meta.defaultModel || '');
+    const inPreset = models.includes(curModel);
+    $('ep-model-sel').innerHTML = models.map((m) => '<option value="' + esc(m) + '">' + esc(m === '' ? '默认（~/.codex/config.toml）' : m) + '</option>').join('') + '<option value="__custom__">自定义…</option>';
+    $('ep-model-sel').value = inPreset ? curModel : '__custom__';
+    $('ep-model-custom').hidden = inPreset;
+    $('ep-model-custom').value = inPreset ? '' : curModel;
+    $('ep-effort').innerHTML = (meta.efforts || ['low', 'medium', 'high']).map((ef) => '<option value="' + esc(ef) + '">' + esc(ef) + '</option>').join('');
+    $('ep-effort').value = cfg.effort || meta.defaultEffort || 'high';
+    $('ep-agy').hidden = b !== 'agy';
+    $('ep-codex').hidden = b !== 'codex';
+    if (b === 'agy') {
+      $('ep-aswap').checked = cfg.useAswap !== false;
+      $('ep-account').value = cfg.account || '';
+      $('ep-write').checked = !!cfg.allowWrite;
+    } else if (b === 'codex') {
+      $('ep-sandbox').value = cfg.sandbox || 'read-only';
+    }
+    const ov = eng.overrides || {};
+    $('ep-ovr').hidden = !(ov.backend || ov.model || ov.effort);
+    $('ep-err').hidden = true;
+    $('ep-err').textContent = '';
+  }
+  function saveEngineDraft() {
+    const model = $('ep-model-sel').value === '__custom__' ? $('ep-model-custom').value.trim() : $('ep-model-sel').value;
+    const d = { model, effort: $('ep-effort').value };
+    if (epSelected === 'agy') { d.useAswap = $('ep-aswap').checked; d.account = $('ep-account').value.trim(); d.allowWrite = $('ep-write').checked; }
+    if (epSelected === 'codex') d.sandbox = $('ep-sandbox').value;
+    epDraft[epSelected] = d;
+  }
+  function openEnginePop() {
+    for (const k of Object.keys(epDraft)) delete epDraft[k];
+    fillEngineForm((S.engine && S.engine.backend) || 'claude');
+    const pop = $('epop');
+    pop.hidden = false;
+    const r = $('btn-engine').getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+    pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  }
+  function closeEnginePop() { $('epop').hidden = true; }
+  $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
+  $('ep-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-eb]');
+    if (!b || b.dataset.eb === epSelected) return;
+    saveEngineDraft();
+    fillEngineForm(b.dataset.eb);
+  });
+  $('ep-model-sel').addEventListener('change', () => {
+    const custom = $('ep-model-sel').value === '__custom__';
+    $('ep-model-custom').hidden = !custom;
+    if (custom) $('ep-model-custom').focus();
+  });
+  $('epop').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!/^https?:$/.test(location.protocol) || !S.sample) { $('ep-err').textContent = '没连上本机服务，现在不能修改设置。'; $('ep-err').hidden = false; return; }
+    saveEngineDraft();
+    const cfg = epDraft[epSelected];
+    $('ep-save').disabled = true;
+    $('ep-err').hidden = true;
+    try {
+      const r = await fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, backends: { [epSelected]: cfg } }) });
+      const j = await r.json();
+      if (!r.ok || !j.settings) throw new Error(j.message || j.error || '保存失败');
+      S.engine = j.settings;
+      renderEngineBtn();
+      closeEnginePop();
+    } catch (err) {
+      $('ep-err').textContent = (err && err.message) || '保存失败，再试一次。';
+      $('ep-err').hidden = false;
+    } finally { $('ep-save').disabled = false; }
+  });
+  document.addEventListener('click', (e) => { if (!$('epop').hidden && !e.target.closest('#epop, #btn-engine')) closeEnginePop(); });
 
   // ---------- 启动 ----------
+  renderEngineBtn();
   S.page = pageFromHash();
   // 页面刚刷新过（比如学习页更新了）：历史里的记录还在，回到刷新前滚到的地方
   if (here().i == null) remember({ i: 0, t: S.page, pages: [] });
@@ -2192,6 +2330,11 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     S.db = svc ? svc.db : null;
     S.files = svc ? svc.files : null;
     if (svc) {
+      if (svc.settings) {
+        if (svc.settings.backends) S.backends = svc.settings.backends;
+        if (svc.settings.settings) S.engine = svc.settings.settings;
+        renderEngineBtn();
+      }
       let first = true;
       svc.db.collection('qa').orderBy('at').onSnapshot((s) => {
         if (S.pending) return;
@@ -2206,11 +2349,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // ---------- 本机服务 ----------
   function connectLocal() {
     if (!/^https?:$/.test(location.protocol)) return Promise.resolve(null);
-    return fetch('api/rev', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((first) => (first && first.docs ? makeService(first) : null), () => null);
+    return Promise.all([
+      fetch('api/rev', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null),
+      fetch('api/settings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null), () => null),
+    ]).then(([first, settings]) => (first && first.docs ? makeService(first, settings) : null));
   }
-  function makeService(first) {
+  function makeService(first, settings) {
     const q = encodeURIComponent;
     const fail = (code, extra) => Object.assign(new Error(code), { code }, extra);
     const body = (method, data) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
@@ -2256,7 +2400,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       collection: (col) => ({ orderBy: (order) => ({ onSnapshot: (cb) => { const s = { key: col, order, cb, sig: null, seq: 0 }; subs.add(s); fire(s); } }) }),
     };
     const files = { read: (name) => call('api/file?name=' + q(name)) };
-    // 问 Claude：服务转给本机的 claude -p，一行一行流回来
+    // 问 AI：服务转给本机的命令行 AI（claude / agy / codex），一行一行流回来
     async function sample(turns, opts) {
       opts = opts || {};
       const aborted = () => !!(opts.signal && opts.signal.aborted);
@@ -2292,10 +2436,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         }
       } catch { throw fail(aborted() ? 'cancelled' : 'upstream_error', { text }); }
       if (!end) throw fail('upstream_error', { text });
-      if (end.error) throw fail(end.error, { text: end.text || text, message: end.message });
+      if (end.error) throw fail(end.error, { text: end.text || text, message: end.message, backend: end.backend });
       return { text: end.text || text };
     }
-    return { db, sample, files };
+    return { db, sample, files, settings };
   }
   // Claude Code 重新生成了学习页：手上没事就直接刷新，有没发出去的字就先提醒
   // 首页上写的那句话带在地址里（?ask=）：项目还是空的，就直接问它

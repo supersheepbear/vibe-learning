@@ -5,7 +5,7 @@
 | 文件 | 谁写 | 内容 |
 |---|---|---|
 | `profile.json` | 学习者（可选） | `{"learner": "学习者是谁、喜欢怎么学"}`，新开的项目都带上这段；没有就用默认的 |
-| `settings.json` | 学习者（可选） | `{"readAnywhere": true}`：页面上的 AI 能读这台电脑上所有的文件。不写的话，只读得到项目自己的文件夹和 `sources` 里写的路径 |
+| `settings.json` | 学习者或网页右上角开关 | AI 后端选择和读取范围配置，格式见下方「settings.json」一节 |
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
@@ -95,3 +95,31 @@
 一条备注就是 `thread` 相同的一串问答；它挂在 `anchor.qa` 那个问答的回答上，那个问答在哪一页，备注就在哪一页的侧栏里。备注里还能再长备注，一层层下去。
 
 旧版本留下的字段（`topic.json` 的 `root`、`base`；问答里的 `tier`、`focus`、`angles`、`ctx`、`pano`、`extra`；`data/meta/map.json`）页面不再用，留着不影响。问答里的 `extra` 还会接在原回答后面显示。
+
+## settings.json
+
+放在数据根目录（`~/.vibe-learning/settings.json`），所有字段都是可选的，不写就按默认运行；网页右上角的后端切换浮层也会写入这个文件：
+
+```jsonc
+{
+  "backend": "claude",                // 当前使用的命令行 AI：claude | agy | codex，默认 claude
+  "readAnywhere": false,              // 为 true 时允许 AI 读取整台电脑的文件，默认 false
+  "backends": {
+    "claude": { "model": "opus", "effort": "high" },
+    "agy": {
+      "model": "gemini-4-neon-high",
+      "effort": "high",
+      "useAswap": true,               // Linux 默认 true（找不到 aswap 时自动退回直接运行 agy）
+      "account": "",                  // 可选，传给 aswap run 的账号别名
+      "allowWrite": false             // 默认 false（只读 plan 模式）；为 true 时学习问答切到 accept-edits
+    },
+    "codex": {
+      "model": "",                    // 空字符串表示沿用 ~/.codex/config.toml 里的默认模型
+      "effort": "high",
+      "sandbox": "read-only"          // read-only（默认）或 workspace-write
+    }
+  }
+}
+```
+
+服务还认这些环境变量（设置后优先于 `settings.json`）：`VIBE_LEARNING_BACKEND`、`VIBE_LEARNING_MODEL`、`VIBE_LEARNING_EFFORT`、`VIBE_LEARNING_AGY_USE_ASWAP`（`0/false` 或 `1/true`）、`VIBE_LEARNING_AGY_ACCOUNT`、`VIBE_LEARNING_CODEX_SANDBOX`、`VIBE_LEARNING_HOST`、`VIBE_LEARNING_ALLOWED_HOSTS`（逗号分隔的允许访问域名或 `host:port`）、`VIBE_LEARNING_NO_OPEN=1`。
