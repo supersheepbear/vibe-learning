@@ -620,6 +620,11 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .intake-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 4px; }
 .intake-foot .intake-skip { margin-left: auto; }
 .intake-err { margin: 0; font-size: 13.5px; color: var(--r-contrast); }
+.intake-depth { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--ink-2); }
+.depth-pills { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); max-width: 100%; }
+.depth-pill { border: 0; background: none; border-radius: 999px; padding: 3px 11px; font-size: 12.5px; line-height: 1.35; color: var(--ink-3); cursor: pointer; }
+.depth-pill:hover { color: var(--ink); }
+.depth-pill.on { background: var(--sheet); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgba(22, 32, 43, .08); }
 
 /* ---------- 随堂小测弹窗与问答标签 ---------- */
 .q-tag { display: inline-block; margin-bottom: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
@@ -690,6 +695,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   <div id="ep-codex" hidden>
     <div class="epop-row"><label for="ep-sandbox">权限模式</label><select id="ep-sandbox"><option value="read-only">只读（默认）</option><option value="workspace-write">允许写入并联网</option></select></div>
   </div>
+  <div class="epop-row"><label>讲解深度</label><div class="epop-tabs" id="ep-depth" role="radiogroup" aria-label="讲解深度"><button type="button" data-depth="simple">浅显</button><button type="button" data-depth="standard">适中</button><button type="button" data-depth="deep">深入</button></div></div>
   <p class="epop-hint" id="ep-ovr" hidden>部分选项正由启动环境变量固定，保存后将在未固定时生效。</p>
   <p class="epop-err" id="ep-err" hidden></p>
   <div class="epop-foot"><button type="submit" class="btn primary sm" id="ep-save">保存</button></div>
@@ -724,6 +730,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   };
 
   const KINDS = { draw: '图', steps: '一步步的图', tree: '组成', web: '关系', flow: '流程', compare: '对比', cause: '因果', analogy: '类比', layers: '分层', instance: '实物', timeline: '历史', scale: '尺度', formula: '公式' };
+  const DEPTHS = { simple: '浅显', standard: '适中', deep: '深入' };
+  const topicDepth = () => (DEPTHS[TOPIC.depth] ? TOPIC.depth : 'standard');
   const REL = { contains: '包含', partOf: '属于', isa: '是一种', kind: '它的一种', needs: '依赖', usedBy: '被依赖', causes: '导致', because: '起因', contrast: '对比', extends: '延伸', example: '例子' };
   const FALLBACK_BACKENDS = {
     claude: { id: 'claude', label: 'Claude Code', cli: 'claude', defaultModel: 'opus', defaultEffort: 'high', models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
@@ -1206,6 +1214,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const quizExtra = extra && extra.quiz
       ? '【随堂小测批改要求】\n这是学习者提交的随堂小测作答。请逐题批改对错、点明哪里推演对了、哪里有概念误区，并画一张纠错或模型推演图（SVG）把容易想偏的地方和正确模型对照画出来。严格按回答格式输出 JSON 行。'
       : '';
+    const d = topicDepth();
+    const depthExtra = d === 'simple'
+      ? '【讲解深度：浅显】\n零基础直觉优先，文字 1 到 2 短段，讲清最关键的 1 到 2 个概念，少用术语，配最简图示。'
+      : d === 'deep'
+      ? '【讲解深度：深入】\n文字完整展开底层机制、工程权衡、边界条件、反例及必要公式或代码片段，配精确的结构或分步图示。'
+      : '';
     return [
       '你是学习者的导师。他在自己电脑上的学习页面里问你问题；页面会把你的输出画成带图的回答。',
       '学习者：' + (TOPIC.learner || '没有说明'),
@@ -1213,6 +1227,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       '资料在哪（只有 files/ 可以写）：\n' + sources,
       TOPIC.brief ? '【底稿：整理好的背景】\n' + TOPIC.brief : '',
       intakeExtra,
+      depthExtra,
       '【回答格式】\n' + SPEC,
       courseBrief(t, near),
       retell ? retellBrief(t) : '',
@@ -1760,6 +1775,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
   }
 
+  function intakeDepthHTML(disabled) {
+    const cur = topicDepth();
+    return '<div class="intake-depth"><span>讲解深度</span><div class="depth-pills" role="radiogroup" aria-label="讲解深度">' +
+      Object.keys(DEPTHS).map((d) => '<button type="button" class="depth-pill' + (cur === d ? ' on' : '') + '" data-intake-depth="' + d + '" aria-pressed="' + (cur === d ? 'true' : 'false') + '"' + (disabled ? ' disabled' : '') + '>' + DEPTHS[d] + '</button>').join('') +
+      '</div></div>';
+  }
   function intakeHTML() {
     const it = S.intake;
     if (!it) return '';
@@ -1774,6 +1795,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     if (it.error) {
       return '<section class="intake-card" id="intake-card">' + head +
+        intakeDepthHTML(false) +
         '<p class="intake-err">' + esc(it.error) + '</p>' +
         '<div class="intake-foot"><button type="button" class="btn primary" id="intake-retry" data-intake-retry>重试</button>' +
         '<button type="button" class="btn intake-skip" id="intake-skip" data-intake-skip>跳过，直接讲</button></div></section>';
@@ -1792,10 +1814,32 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       ? '<button type="button" class="btn" id="intake-more" data-intake-more' + (it.submitting ? ' disabled' : '') + '>继续追问一轮</button>'
       : '';
     return '<section class="intake-card" id="intake-card">' + head +
+      intakeDepthHTML(it.submitting) +
       '<div class="intake-list">' + qsHtml + '</div>' +
       '<div class="intake-foot"><button type="button" class="btn primary" id="intake-start" data-intake-finish' + (it.submitting ? ' disabled' : '') + '>' + (it.submitting ? '正在开讲…' : '开始学习') + '</button>' +
       moreBtn +
       '<button type="button" class="btn intake-skip" id="intake-skip" data-intake-skip' + (it.submitting ? ' disabled' : '') + '>跳过，直接讲</button></div></section>';
+  }
+  async function setTopicDepth(d, saveRemote) {
+    if (!DEPTHS[d]) return;
+    TOPIC.depth = d;
+    renderEngineBtn();
+    document.querySelectorAll('#intake-card [data-intake-depth]').forEach((b) => {
+      const on = b.dataset.intakeDepth === d;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (!$('epop').hidden) {
+      epDepthDraft = d;
+      $('ep-depth').querySelectorAll('[data-depth]').forEach((b) => b.classList.toggle('on', b.dataset.depth === d));
+    }
+    if (saveRemote && /^https?:$/.test(location.protocol) && S.sample) {
+      fetch('api/depth', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ depth: d }),
+      }).catch(() => {});
+    }
   }
   async function fetchIntakeRound() {
     const it = S.intake;
@@ -1811,7 +1855,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const r = await fetch('api/intake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: it.q, attachments: it.attachments, history: it.history }),
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, history: it.history, depth: topicDepth() }),
         signal: ctl.signal,
       });
       const j = await r.json().catch(() => ({}));
@@ -1871,7 +1915,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const r = await fetch('api/intake/finish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: it.q, attachments: it.attachments, rounds }),
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, rounds, depth: topicDepth() }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.message || j.error || 'finish_failed');
@@ -1958,7 +2002,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const r = await fetch('api/quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qas }),
+        body: JSON.stringify({ qas, depth: topicDepth() }),
         signal: ctl.signal,
       });
       const j = await r.json().catch(() => ({}));
@@ -2790,6 +2834,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const it = S.intake;
     if (!it) return;
     const x = e.target;
+    const dBtn = x.closest('[data-intake-depth]');
+    if (dBtn && !it.submitting) { setTopicDepth(dBtn.dataset.intakeDepth, true); return; }
     const optBtn = x.closest('[data-intake-opt]');
     if (optBtn && !it.loading && !it.submitting) {
       const qid = optBtn.dataset.intakeQ;
@@ -2966,6 +3012,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 
   // ---------- 命令行 AI 后端切换 ----------
   let epSelected = 'claude';
+  let epDepthDraft = '';
   const epDraft = {};
   function renderEngineBtn() {
     const eng = S.engine || FALLBACK_SETTINGS;
@@ -2973,7 +3020,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const meta = (S.backends && S.backends[b]) || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
     const cfg = (eng.backends && eng.backends[b]) || {};
     const m = cfg.model ? cfg.model : (b === 'codex' ? '默认' : meta.defaultModel);
-    $('btn-engine').textContent = meta.label + (m ? ' · ' + m : '');
+    const d = topicDepth();
+    $('btn-engine').textContent = meta.label + (m ? ' · ' + m : '') + (d !== 'standard' ? ' · ' + DEPTHS[d] : '');
   }
   function fillEngineForm(b) {
     epSelected = b;
@@ -3007,6 +3055,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     } else if (b === 'codex') {
       $('ep-sandbox').value = cfg.sandbox || 'read-only';
     }
+    const curDepth = epDepthDraft || topicDepth();
+    $('ep-depth').querySelectorAll('[data-depth]').forEach((el) => el.classList.toggle('on', el.dataset.depth === curDepth));
     const ov = eng.overrides || {};
     $('ep-ovr').hidden = !(ov.backend || ov.model || ov.effort);
     $('ep-err').hidden = true;
@@ -3031,6 +3081,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   function openEnginePop() {
     for (const k of Object.keys(epDraft)) delete epDraft[k];
+    epDepthDraft = topicDepth();
     fillEngineForm((S.engine && S.engine.backend) || 'claude');
     $('epop').hidden = false;
     positionEnginePop();
@@ -3044,6 +3095,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     saveEngineDraft();
     fillEngineForm(b.dataset.eb);
   });
+  $('ep-depth').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-depth]');
+    if (!b || !DEPTHS[b.dataset.depth]) return;
+    epDepthDraft = b.dataset.depth;
+    $('ep-depth').querySelectorAll('[data-depth]').forEach((el) => el.classList.toggle('on', el.dataset.depth === epDepthDraft));
+  });
   $('ep-model-sel').addEventListener('change', () => {
     const custom = $('ep-model-sel').value === '__custom__';
     $('ep-model-custom').hidden = !custom;
@@ -3056,14 +3113,19 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!/^https?:$/.test(location.protocol) || !S.sample) { $('ep-err').textContent = '没连上本机服务，现在不能修改设置。'; $('ep-err').hidden = false; return; }
     saveEngineDraft();
     const cfg = epDraft[epSelected];
+    const nextDepth = DEPTHS[epDepthDraft] ? epDepthDraft : topicDepth();
     $('ep-save').disabled = true;
     $('ep-err').hidden = true;
     try {
-      const r = await fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, backends: { [epSelected]: cfg } }) });
-      const j = await r.json();
-      if (!r.ok || !j.settings) throw new Error(j.message || j.error || '保存失败');
-      S.engine = j.settings;
-      renderEngineBtn();
+      const [sr, dr] = await Promise.all([
+        fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, backends: { [epSelected]: cfg } }) }),
+        fetch('api/depth', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ depth: nextDepth }) }),
+      ]);
+      const [sj, dj] = await Promise.all([sr.json().catch(() => ({})), dr.json().catch(() => ({}))]);
+      if (!sr.ok || !sj.settings) throw new Error(sj.message || sj.error || '保存失败');
+      if (!dr.ok || !dj.ok) throw new Error(dj.message || dj.error || '保存讲解深度失败');
+      S.engine = sj.settings;
+      await setTopicDepth(dj.depth || nextDepth, false);
       closeEnginePop();
     } catch (err) {
       $('ep-err').textContent = (err && err.message) || '保存失败，再试一次。';
@@ -3273,6 +3335,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         history: arr(d.history),
         ctl: null,
       };
+      if (d.depth && DEPTHS[d.depth]) TOPIC.depth = d.depth;
+      renderEngineBtn();
       renderStream();
     });
     window.addEventListener('vl:probe-quiz', (e) => {
@@ -3297,6 +3361,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (!j || !j.topic) return;
       TOPIC = j.topic;
       document.title = TOPIC.title || document.title;
+      renderEngineBtn();
       if (S.pending) renderCrumbs(); else renderStream();
     } catch { /* 下一轮再说 */ }
   }

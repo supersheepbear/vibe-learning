@@ -7,6 +7,10 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import {
   MAX_INTAKE_ROUNDS,
+  VALID_DEPTHS,
+  isValidDepth,
+  normalizeDepth,
+  depthInstruction,
   parseFirstJsonObject,
   buildIntakePrompt,
   parseIntakeResult,
@@ -166,6 +170,32 @@ function isPidAlive(pid) {
   }
 }
 
+test('depth 校验与 buildIntakePrompt / buildQuizPrompt 深度注入', () => {
+  assert.deepEqual(VALID_DEPTHS, ['simple', 'standard', 'deep']);
+  assert.equal(isValidDepth('simple'), true);
+  assert.equal(isValidDepth('standard'), true);
+  assert.equal(isValidDepth('deep'), true);
+  assert.equal(isValidDepth('invalid'), false);
+  assert.equal(isValidDepth(null), false);
+  assert.equal(normalizeDepth('unknown'), 'standard');
+  assert.equal(normalizeDepth('deep'), 'deep');
+  assert.equal(depthInstruction('standard'), '');
+  assert.match(depthInstruction('simple'), /浅显/);
+  assert.match(depthInstruction('deep'), /深入/);
+
+  const pSimple = buildIntakePrompt({ spec: 'SPEC', q: '量子计算', depth: 'simple' });
+  assert.match(pSimple, /【讲解深度要求】[\s\S]*浅显/);
+
+  const pStandard = buildIntakePrompt({ spec: 'SPEC', q: '量子计算', depth: 'standard' });
+  assert.ok(!pStandard.includes('【讲解深度要求】'));
+
+  const qDeep = buildQuizPrompt({ spec: 'QSPEC', topic: { title: '缓存', depth: 'deep' }, qas: [{ q: '什么是穿透', summary: '查不到' }] });
+  assert.match(qDeep, /【讲解深度要求】[\s\S]*深入/);
+
+  const qOverride = buildQuizPrompt({ spec: 'QSPEC', topic: { title: '缓存', depth: 'deep' }, qas: [{ q: '什么是穿透', summary: '查不到' }], depth: 'simple' });
+  assert.match(qOverride, /浅显/);
+});
+
 test('serve.mjs HTTP：/api/intake、/api/intake/finish（prepareTopic 不覆盖摸底）、/api/quiz 与断连杀子进程组', async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-http-intake-'));
   const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-fake-cli-'));
@@ -320,6 +350,40 @@ if (mode === 'intake-r1') {
   });
   assert.equal(badQuiz.status, 400);
 
+  // 1b. POST /api/new 与 PUT /<slug>/api/depth 深度校验与写入
+  const badNewDepth = await rawReq({
+    port, method: 'POST', reqPath: '/api/new',
+    headers: originHeaders,
+    body: JSON.stringify({ q: '深度测试', depth: 'ultra', deferPrepare: true }),
+  });
+  assert.equal(badNewDepth.status, 400);
+  assert.equal(JSON.parse(badNewDepth.text).error, 'depth');
+
+  const okNewDepth = await rawReq({
+    port, method: 'POST', reqPath: '/api/new',
+    headers: originHeaders,
+    body: JSON.stringify({ q: '深度测试', depth: 'deep', deferPrepare: true }),
+  });
+  assert.equal(okNewDepth.status, 200);
+  const deepSlug = JSON.parse(okNewDepth.text).slug;
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, deepSlug, 'topic.json'), 'utf8')).depth, 'deep');
+
+  const badPutDepth = await rawReq({
+    port, method: 'PUT', reqPath: `/${deepSlug}/api/depth`,
+    headers: originHeaders,
+    body: JSON.stringify({ depth: 'hardcore' }),
+  });
+  assert.equal(badPutDepth.status, 400);
+
+  const okPutDepth = await rawReq({
+    port, method: 'PUT', reqPath: `/${deepSlug}/api/depth`,
+    headers: originHeaders,
+    body: JSON.stringify({ depth: 'simple' }),
+  });
+  assert.equal(okPutDepth.status, 200);
+  assert.equal(JSON.parse(okPutDepth.text).depth, 'simple');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, deepSlug, 'topic.json'), 'utf8')).depth, 'simple');
+
   // 2. 正常两轮摸底
   const r1 = await rawReq({
     port, method: 'POST', reqPath: `/${slug}/api/intake`,
@@ -375,6 +439,7 @@ if (mode === 'intake-r1') {
     body: JSON.stringify({
       q: 'TCP 三次握手',
       attachments: ['files/note.txt'],
+      depth: 'deep',
       rounds: [
         { questions: j1.questions, answers: { q1: { selected: ['a'], text: '想看序号' } } },
         { questions: j2.questions, answers: { q3: { selected: ['a'], text: '' } } },
@@ -386,6 +451,7 @@ if (mode === 'intake-r1') {
   assert.equal(finJson.ok, true);
   assert.match(finJson.intakeContext, /最初想学：TCP 三次握手/);
   assert.equal(finJson.topic.preparing, true);
+  assert.equal(finJson.topic.depth, 'deep');
 
   let finalTopic = null;
   for (let i = 0; i < 60; i++) {
@@ -395,6 +461,8 @@ if (mode === 'intake-r1') {
   }
   assert.ok(finalTopic, '后台 prepareTopic 应完成并移除 preparing');
   assert.equal(finalTopic.title, '彻底搞懂 TCP 三次握手');
+  assert.equal(finalTopic.depth, 'deep');
+  assert.match(fs.readFileSync(promptLog, 'utf8'), /【讲解深度要求】[\s\S]*深入/);
   assert.ok(finalTopic.intake && finalTopic.intake.rounds.length === 2);
   assert.ok(finalTopic.learner.startsWith('前端工程师，学过一点计算机网络'));
   assert.match(finalTopic.learner, /【开题摸底】/);

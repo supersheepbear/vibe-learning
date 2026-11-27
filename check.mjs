@@ -731,6 +731,14 @@ const runner = `<script>
         }
         if (document.getElementById('ep-codex').hidden) out.push({ where: '后端切换', kind: '切到 Codex 后没显示权限选项', detail: '' });
       }
+      const deepTab = pop.querySelector('#ep-depth [data-depth="deep"]');
+      if (!deepTab) out.push({ where: '后端切换', kind: '浮层里缺少讲解深度选项', detail: '' });
+      else {
+        deepTab.click();
+        if (checkPopBox('切换讲解深度后：')) {
+          if (!deepTab.classList.contains('on')) out.push({ where: '后端切换', kind: '点击「深入」后未高亮', detail: '' });
+        }
+      }
       const outside = document.getElementById('main') || document.body;
       outside.click();
       if (!pop.hidden) out.push({ where: '后端切换', kind: '点浮层外部没关上后端切换浮层', detail: '' });
@@ -836,6 +844,14 @@ const runner = `<script>
       if (!mOpts[0].classList.contains('on') || !mOpts[1].classList.contains('on')) out.push({ where: '摸底卡片', kind: '多选胶囊无法同时选中', detail: '' });
       mOpts[0].click();
       if (mOpts[0].classList.contains('on')) out.push({ where: '摸底卡片', kind: '多选胶囊再点一次没取消', detail: '' });
+      const dDeep = card.querySelector('[data-intake-depth="deep"]');
+      if (!dDeep) out.push({ where: '摸底卡片', kind: '摸底卡片缺少讲解深度切换', detail: '' });
+      else {
+        dDeep.click();
+        if (!dDeep.classList.contains('on') || !document.getElementById('btn-engine').textContent.includes('深入')) {
+          out.push({ where: '摸底卡片', kind: '摸底卡片切换深度后未同步右上角胶囊', detail: document.getElementById('btn-engine').textContent });
+        }
+      }
       for (const bid of ['intake-start', 'intake-more', 'intake-skip']) {
         const b = document.getElementById(bid);
         if (!b || b.offsetParent === null) out.push({ where: '摸底卡片', kind: '缺少按钮 ' + bid, detail: '' });
