@@ -22,7 +22,7 @@ export const BACKENDS = {
     defaultModel: 'gemini-4-neon-high',
     defaultEffort: 'high',
     models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'],
-    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+    efforts: ['low', 'medium', 'high'],
   },
   codex: {
     id: 'codex',
@@ -36,9 +36,9 @@ export const BACKENDS = {
 };
 
 const BACKEND_IDS = Object.keys(BACKENDS);
-const ALL_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const CODEX_SANDBOXES = ['read-only', 'workspace-write'];
 const AGY_SUFFIX_RE = /^(.+)-(low|medium|high|xhigh|max)$/;
+const AGY_SYNCABLE_EFFORTS = new Set(['low', 'medium', 'high']);
 const MAX_MODEL_LEN = 120;
 const MAX_AGY_PROMPT_BYTES = 120000;
 
@@ -143,7 +143,7 @@ export function normalizeSettings(rawSettings, env = process.env) {
   return out;
 }
 
-const TOP_KEYS = new Set(['backend', 'readAnywhere', 'model', 'effort', 'backends']);
+const TOP_KEYS = new Set(['backend', 'readAnywhere', 'backends']);
 const BACKEND_FIELD_KEYS = {
   claude: new Set(['model', 'effort']),
   agy: new Set(['model', 'effort', 'useAswap', 'account', 'allowWrite']),
@@ -165,15 +165,6 @@ export function validateSettingsPatch(body) {
   if ('readAnywhere' in body) {
     if (typeof body.readAnywhere !== 'boolean') return { ok: false, error: 'readAnywhere 必须是布尔值' };
     patch.readAnywhere = body.readAnywhere;
-  }
-  if ('model' in body) {
-    if (!isValidText(body.model)) return { ok: false, error: 'model 必须是长度不超过 120 的字符串' };
-    patch.model = body.model.trim();
-  }
-  if ('effort' in body) {
-    const allowed = patch.backend ? BACKENDS[patch.backend].efforts : ALL_EFFORTS;
-    if (!allowed.includes(body.effort)) return { ok: false, error: `不支持的思考力度：${body.effort}` };
-    patch.effort = body.effort;
   }
 
   if ('backends' in body) {
@@ -230,13 +221,6 @@ export function mergeSettingsPatch(rawSettings, patch) {
       base.backends[b] = { ...(isPlainObject(base.backends[b]) ? base.backends[b] : {}), ...cfg };
     }
   }
-  if ('model' in patch || 'effort' in patch) {
-    const target = BACKEND_IDS.includes(base.backend) ? base.backend : 'claude';
-    const cur = isPlainObject(base.backends[target]) ? base.backends[target] : {};
-    if ('model' in patch && (target === 'codex' || patch.model)) cur.model = patch.model;
-    if ('effort' in patch) cur.effort = patch.effort;
-    base.backends[target] = cur;
-  }
   return base;
 }
 
@@ -260,13 +244,13 @@ export function defaultFindBin(name, env = process.env) {
   return null;
 }
 
-// 同步 agy 模型尾部自带的思考力度后缀，避免模型名与 --effort 冲突而被拒收
+// 同步 agy 模型尾部自带的思考力度后缀，只对 low/medium/high 同步以免拼出不存在的模型名
 function resolveAgyModelEffort(model, effort) {
   if (!effort) return { model, passEffort: false };
   const m = AGY_SUFFIX_RE.exec(model);
   if (m) {
-    const synced = `${m[1]}-${effort}`;
-    return { model: synced, passEffort: true };
+    if (AGY_SYNCABLE_EFFORTS.has(effort)) return { model: `${m[1]}-${effort}`, passEffort: true };
+    return { model, passEffort: m[2] === effort };
   }
   return { model, passEffort: true };
 }
@@ -381,17 +365,22 @@ export function toolStatus(name, input) {
   const i = input ?? {};
   const base = (f) => String(f ?? '').split('/').filter(Boolean).pop() ?? '';
   const cut = (v) => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
-  if (name === 'Read' || name === 'read_file' || name === 'view_file') return '在读 ' + base(i.file_path || i.path);
-  if (name === 'Grep' || name === 'grep_search') return '在搜「' + cut(i.pattern || i.query) + '」';
-  if (name === 'Glob' || name === 'find_by_name') return '在找文件 ' + cut(i.pattern);
-  if (name === 'WebSearch' || name === 'web_search' || name === 'search_web') return '在网上搜「' + cut(i.query) + '」';
-  if (name === 'WebFetch' || name === 'web_fetch') {
-    try { return '在看网页 ' + new URL(i.url).host; } catch { return '在看网页'; }
+  const fileArg = i.file_path || i.path || i.Path || i.AbsolutePath || i.TargetFile;
+  const queryArg = i.query || i.Query;
+  const patternArg = i.pattern || i.Pattern;
+  const urlArg = i.url || i.Url;
+  const cmdArg = i.command || i.CommandLine;
+  if (name === 'Read' || name === 'read_file' || name === 'view_file') return '在读 ' + base(fileArg);
+  if (name === 'Grep' || name === 'grep_search') return '在搜「' + cut(patternArg || queryArg) + '」';
+  if (name === 'Glob' || name === 'find_by_name' || name === 'find_files') return '在找文件 ' + cut(patternArg);
+  if (name === 'WebSearch' || name === 'web_search' || name === 'search_web') return '在网上搜「' + cut(queryArg) + '」';
+  if (name === 'WebFetch' || name === 'web_fetch' || name === 'read_url_content') {
+    try { return '在看网页 ' + new URL(urlArg).host; } catch { return '在看网页'; }
   }
-  if (name === 'Write' || name === 'Edit' || name === 'write_file' || name === 'edit_file') {
-    return '在存 ' + base(i.file_path || i.path);
+  if (name === 'Write' || name === 'Edit' || name === 'write_file' || name === 'edit_file' || name === 'write_to_file' || name === 'replace_file_content') {
+    return '在存 ' + base(fileArg);
   }
-  if (name === 'command_execution') return '在查资料（' + cut(i.command || '执行检查') + '）';
+  if (name === 'command_execution' || name === 'run_command') return '在查资料（' + cut(cmdArg || '执行检查') + '）';
   return '在查资料';
 }
 
@@ -417,6 +406,8 @@ function isCodexAgentItem(item) {
   return Boolean(item && (item.type === 'agent_message' || item.type === 'AgentMessage'));
 }
 
+const AGY_DONE_STATES = new Set(['DONE', 'COMPLETED', 'SUCCEEDED', 'FINISHED', 'ERROR', 'FAILED', 'CANCELLED']);
+
 // 解析不同后端的 stream-json / jsonl 行输出（纯状态机）
 export function createStreamParser(backend, { onDelta = () => {}, onStatus = () => {} } = {}) {
   let text = '';
@@ -424,6 +415,7 @@ export function createStreamParser(backend, { onDelta = () => {}, onStatus = () 
   let lastError = null;
   const itemStreamed = new Map();
   const startedTools = new Set();
+  const agyActiveTools = new Set();
 
   function emitDelta(d) {
     if (!d) return;
@@ -459,9 +451,17 @@ export function createStreamParser(backend, { onDelta = () => {}, onStatus = () 
         emitDelta(rem);
       }
     } else if (full !== prev) {
-      // 完整文本与此前增量不一致时以完整文本为准，避免重复拼接
       itemStreamed.set(key, full);
-      text = text.endsWith(prev) ? text.slice(0, text.length - prev.length) + full : full;
+      if (text.endsWith(prev)) {
+        const nextText = text.slice(0, text.length - prev.length) + full;
+        // 触发重置信号让前端同步清空再重放，避免与已渲染内容错位
+        onStatus('在整理回答');
+        text = '';
+        emitDelta(nextText);
+      } else {
+        const sep = text && !text.endsWith('\n') ? '\n' : '';
+        emitDelta(sep + full);
+      }
     }
   }
 
@@ -486,18 +486,36 @@ export function createStreamParser(backend, { onDelta = () => {}, onStatus = () 
     }
 
     if (backend === 'agy') {
-      if (o.type === 'step_update') {
+      const ev = o.event || o.type;
+      if (ev === 'step_update') {
         const su = isPlainObject(o.step_update) ? o.step_update : o;
-        const tc = su.tool_call || su.tool_use || (su.tool_name ? { name: su.tool_name, input: su.input || su.args } : null);
-        if (tc) {
-          resetForStatus(toolStatus(tc.name || tc.tool_name, tc.input || tc.args || tc.arguments));
+        const ti = isPlainObject(su.tool_info) ? su.tool_info : null;
+        const tc = ti || su.tool_call || su.tool_use || (su.tool_name ? { name: su.tool_name, input: su.input || su.args } : null);
+        const state = String(su.state ?? ti?.state ?? tc?.state ?? '').toUpperCase();
+        const toolName = tc ? (tc.name || tc.tool_name || tc.tool || '') : '';
+        const params = tc ? (tc.parameters || tc.input || tc.args || tc.arguments || {}) : {};
+        const stepKey = su.step_id || su.id || ti?.id || tc?.id || (toolName ? `${toolName}:${JSON.stringify(params)}` : '');
+        if (tc && toolName) {
+          if (AGY_DONE_STATES.has(state)) {
+            if (stepKey) agyActiveTools.delete(stepKey);
+          } else if (!stepKey || !agyActiveTools.has(stepKey)) {
+            if (stepKey) agyActiveTools.add(stepKey);
+            resetForStatus(toolStatus(toolName, params));
+          }
         }
-        if (typeof su.text_delta === 'string' && su.text_delta) emitDelta(su.text_delta);
-      } else if (o.type === 'tool_use' || o.type === 'tool_call') {
-        resetForStatus(toolStatus(o.name || o.tool_name, o.input || o.args || o.arguments));
-      } else if (o.type === 'result') {
+        if (typeof su.text_delta === 'string' && su.text_delta) {
+          agyActiveTools.clear();
+          emitDelta(su.text_delta);
+        }
+      } else if (ev === 'tool_use' || ev === 'tool_call') {
+        resetForStatus(toolStatus(o.name || o.tool_name, o.parameters || o.input || o.args || o.arguments));
+      } else if (ev === 'error') {
+        const msg = o.error?.message || o.message || (typeof o.error === 'string' ? o.error : '') || 'error';
+        lastError = { error: errorCode(msg), backend, message: String(msg).slice(0, 400), text };
+      } else if (ev === 'result') {
         const r = isPlainObject(o.result) ? o.result : o;
-        const errFlag = Boolean(o.is_error || r.is_error || o.status === 'error' || r.status === 'error' || r.error || o.error);
+        const statusStr = String(r.status ?? o.status ?? '').toLowerCase();
+        const errFlag = Boolean(o.is_error || r.is_error || statusStr === 'error' || r.error || o.error);
         if (errFlag) {
           const msg = (typeof r.error === 'string' ? r.error : r.error?.message)
             || (typeof o.error === 'string' ? o.error : o.error?.message)
@@ -529,6 +547,9 @@ export function createStreamParser(backend, { onDelta = () => {}, onStatus = () 
       if (isCodexAgentItem(o.item)) applyCodexFull(o.item);
       else if (o.item.type === 'command_execution' || o.item.type === 'web_search') {
         if (!o.item.id || !startedTools.has(o.item.id)) resetForStatus(toolStatus(o.item.type, o.item));
+      } else if (o.item.type === 'error') {
+        const msg = o.item.message || o.item.error?.message || (typeof o.item.error === 'string' ? o.item.error : '') || 'error';
+        lastError = { error: errorCode(msg), backend, message: String(msg).slice(0, 400), text };
       }
     } else if (o.type === 'error' || o.type === 'turn.failed') {
       const msg = o.error?.message || o.message || (typeof o.error === 'string' ? o.error : '') || 'error';
@@ -588,6 +609,7 @@ export function startAgent({
   let stderr = '';
   let over = false;
   let exited = false;
+  let killed = false;
   let killTimer = null;
   let settle;
   const done = new Promise((r) => { settle = r; });
@@ -612,19 +634,39 @@ export function startAgent({
     settle(o);
   }
 
-  function terminateTree() {
-    if (exited || !child.pid) return;
-    const sendSig = (sig) => {
-      if (useDetached) {
-        try { process.kill(-child.pid, sig); return; } catch { /* 进程组不存在或无权限时退回单进程 */ }
+  function isGroupAlive(pid) {
+    if (!pid || !useDetached) return false;
+    try {
+      process.kill(-pid, 0);
+      return true;
+    } catch (e) {
+      return e?.code !== 'ESRCH';
+    }
+  }
+
+  function sendTreeSignal(sig) {
+    if (!child.pid) return;
+    if (useDetached) {
+      try {
+        process.kill(-child.pid, sig);
+        return;
+      } catch (e) {
+        if (e?.code === 'ESRCH') return;
       }
+    }
+    if (!exited) {
       try { child.kill(sig); } catch { /* 已退出 */ }
-    };
-    sendSig('SIGTERM');
-    if (!killTimer) {
+    }
+  }
+
+  function terminateTree() {
+    if (!child.pid) return;
+    killed = true;
+    sendTreeSignal('SIGTERM');
+    if (!killTimer && (useDetached ? isGroupAlive(child.pid) : !exited)) {
       killTimer = setTimeout(() => {
         killTimer = null;
-        if (!exited) sendSig('SIGKILL');
+        sendTreeSignal('SIGKILL');
       }, 2000);
       if (typeof killTimer.unref === 'function') killTimer.unref();
     }
@@ -650,7 +692,7 @@ export function startAgent({
   child.on('exit', () => { exited = true; });
   child.on('close', (code) => {
     exited = true;
-    clearKillTimer();
+    if (!killed || !isGroupAlive(child.pid)) clearKillTimer();
     if (!over) {
       if (stderr.trim()) console.error(new Date().toISOString(), `${inv.cmd}：`, stderr.trim().slice(-800));
       finish(parser.finalize({ stderr, exitCode: code ?? 0, model: inv.model }));

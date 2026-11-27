@@ -640,7 +640,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   const REL = { contains: '包含', partOf: '属于', isa: '是一种', kind: '它的一种', needs: '依赖', usedBy: '被依赖', causes: '导致', because: '起因', contrast: '对比', extends: '延伸', example: '例子' };
   const FALLBACK_BACKENDS = {
     claude: { id: 'claude', label: 'Claude Code', cli: 'claude', defaultModel: 'opus', defaultEffort: 'high', models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-    agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high'] },
     codex: { id: 'codex', label: 'Codex', cli: 'codex', defaultModel: '', defaultEffort: 'high', models: ['', 'gpt-6.1-sol', 'gpt-6.2-sol'], efforts: ['low', 'medium', 'high', 'xhigh'] },
   };
   const FALLBACK_SETTINGS = { backend: 'claude', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };

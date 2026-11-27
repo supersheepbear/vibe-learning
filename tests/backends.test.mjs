@@ -65,6 +65,10 @@ test('validateSettingsPatch：合法修改通过，非法入参一律拒绝', ()
   assert.equal(validateSettingsPatch({ backends: { codex: { sandbox: 'danger' } } }).ok, false);
   assert.equal(validateSettingsPatch({ backends: { agy: { useAswap: 'true' } } }).ok, false);
   assert.equal(validateSettingsPatch({ backends: { agy: { allowWrite: 1 } } }).ok, false);
+  assert.equal(validateSettingsPatch({ backends: { agy: { effort: 'max' } } }).ok, false);
+  assert.equal(validateSettingsPatch({ backends: { agy: { effort: 'xhigh' } } }).ok, false);
+  assert.equal(validateSettingsPatch({ model: 'opus' }).ok, false);
+  assert.equal(validateSettingsPatch({ effort: 'high' }).ok, false);
 
   const ok = validateSettingsPatch({
     backend: 'codex',
@@ -79,6 +83,16 @@ test('validateSettingsPatch：合法修改通过，非法入参一律拒绝', ()
   assert.equal(merged.customKeep, 'yes');
   assert.equal(merged.backend, 'codex');
   assert.equal(merged.backends.codex.sandbox, 'workspace-write');
+
+  // normalizeSettings 对 agy 不支持的 xhigh/max 力度（含环境变量）自动回退到 high，不拼出无效模型名
+  const agyNorm = normalizeSettings(
+    { backend: 'agy', backends: { agy: { model: 'gemini-4-neon-high', effort: 'max' } } },
+    { VIBE_LEARNING_EFFORT: 'max' },
+  );
+  assert.equal(agyNorm.backends.agy.effort, 'high');
+  assert.equal(agyNorm.overrides.effort, undefined);
+  const agyInv = buildInvocation({ settings: agyNorm, prompt: 'test', cwd: '/tmp', env: {} });
+  assert.equal(agyInv.model, 'gemini-4-neon-high');
 });
 
 test('buildInvocation：Claude 保留安全参数与环境隔离', () => {
@@ -208,21 +222,32 @@ test('createStreamParser：三家流式解析、工具状态与 Codex 增量去�
   assert.deepEqual(clStatuses, ['在网上搜「tcp」']);
   assert.equal(clDone.text, '新答');
 
-  // Antigravity
+  // Antigravity：真实 event 格式（init / step_update.tool_info / DONE 不清空正文 / text_delta / result SUCCESS & ERROR）
   const agDeltas = [];
   const agStatuses = [];
   const ag = createStreamParser('agy', { onDelta: (d) => agDeltas.push(d), onStatus: (s) => agStatuses.push(s) });
-  ag.feed(JSON.stringify({ type: 'step_update', step_update: { tool_call: { name: 'Read', input: { file_path: '/a/b.md' } } } }), 'gemini-4-neon-high');
-  ag.feed(JSON.stringify({ type: 'step_update', step_update: { text_delta: '第一段' } }), 'gemini-4-neon-high');
-  ag.feed(JSON.stringify({ type: 'step_update', step_update: { text_delta: '第二段' } }), 'gemini-4-neon-high');
-  const agDone = ag.feed(JSON.stringify({ type: 'result', result: { response: '第一段第二段' } }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'init', session_id: 's1' }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { step_id: 'st-1', state: 'RUNNING', tool_info: { name: 'read_file', parameters: { Path: '/a/b.md' } } } }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { step_id: 'st-1', state: 'RUNNING', tool_info: { name: 'read_file', parameters: { Path: '/a/b.md' } } } }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { step_id: 'st-1', state: 'DONE', tool_info: { name: 'read_file', parameters: { Path: '/a/b.md' } } } }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { text_delta: '第一段' } }), 'gemini-4-neon-high');
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { text_delta: '第二段' } }), 'gemini-4-neon-high');
+  // DONE 更新不应再次触发 onStatus 清空前面收到的正文
+  ag.feed(JSON.stringify({ event: 'step_update', step_update: { step_id: 'st-2', state: 'DONE', tool_info: { name: 'search_web', parameters: { Query: 'ignored' } } } }), 'gemini-4-neon-high');
+  const agDone = ag.feed(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: '第一段第二段' } }), 'gemini-4-neon-high');
   assert.deepEqual(agDeltas, ['第一段', '第二段']);
   assert.deepEqual(agStatuses, ['在读 b.md']);
+  assert.equal(ag.getText(), '第一段第二段');
   assert.equal(agDone.text, '第一段第二段');
 
   const agErr = createStreamParser('agy');
-  const agErrRes = agErr.feed(JSON.stringify({ type: 'result', is_error: true, status: 'error', result: { error: 'Please sign in first' } }), 'gemini-4-neon-high');
+  const agErrRes = agErr.feed(JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'Please sign in first' } }), 'gemini-4-neon-high');
   assert.equal(agErrRes.error, 'session_expired');
+
+  const agErrResp = createStreamParser('agy');
+  const agErrRespRes = agErrResp.feed(JSON.stringify({ event: 'result', result: { status: 'ERROR', response: 'quota exhausted 429' } }), 'gemini-4-neon-high');
+  assert.equal(agErrRespRes.error, 'rate_limited');
+  assert.match(agErrRespRes.message, /429/);
 
   // Codex：增量 + item.updated + item.completed 不重复输出
   const cxDeltas = [];
@@ -239,6 +264,30 @@ test('createStreamParser：三家流式解析、工具状态与 Codex 增量去�
   assert.deepEqual(cxStatuses, ['在网上搜「http3」']);
   assert.deepEqual(cxDeltas, ['前半', '中间', '结尾', '\n第二段']);
   assert.equal(cxDone.text, '前半中间结尾\n第二段');
+
+  // Codex：item.completed 里 item.type === 'error' 被准确捕获并分类
+  const cxItemErr = createStreamParser('codex');
+  cxItemErr.feed(JSON.stringify({ type: 'item.completed', item: { id: 'e1', type: 'error', message: 'rate limit reached 429' } }), '');
+  const cxItemErrFin = cxItemErr.finalize({ stderr: '', exitCode: 1, model: 'codex-default' });
+  assert.equal(cxItemErrFin.error, 'rate_limited');
+  assert.equal(cxItemErrFin.message, 'rate limit reached 429');
+
+  // Codex：applyCodexFull 不一致时，尾部局部替换触发重置重放，非尾部时安全追加而不破坏前文
+  let rendered = '';
+  let resets = 0;
+  const cxPatch = createStreamParser('codex', {
+    onDelta: (d) => { rendered += d; },
+    onStatus: () => { resets++; rendered = ''; },
+  });
+  cxPatch.feed(JSON.stringify({ type: 'item.agentMessage.delta', item_id: 'a1', delta: '第一段' }), '');
+  cxPatch.feed(JSON.stringify({ type: 'item.agentMessage.delta', item_id: 'a2', delta: '\n草稿' }), '');
+  cxPatch.feed(JSON.stringify({ type: 'item.completed', item: { id: 'a2', type: 'agent_message', text: '\n修正版' } }), '');
+  assert.equal(resets, 1);
+  assert.equal(rendered, '第一段\n修正版');
+  assert.equal(cxPatch.getText(), '第一段\n修正版');
+  cxPatch.feed(JSON.stringify({ type: 'item.completed', item: { id: 'a1', type: 'agent_message', text: '补充前段' } }), '');
+  assert.equal(rendered, '第一段\n修正版\n补充前段');
+  assert.equal(cxPatch.getText(), '第一段\n修正版\n补充前段');
 
   // Codex turn.failed
   const cxFail = createStreamParser('codex');
@@ -324,6 +373,64 @@ setInterval(() => {}, 1000);
     }
   }
   assert.equal(alive, false, '子孙进程应随进程组一起被清理');
+});
+
+test('startAgent：直属子进程收到 SIGTERM 立即退出但孙子进程屏蔽 SIGTERM 时，2 秒 SIGKILL 兜底仍清理干净', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-pgid-sigkill-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const pidFile = path.join(tmp, 'grandchild.pid');
+  const readyFile = path.join(tmp, 'grandchild.ready');
+  const fakeBin = path.join(tmp, 'claude');
+  const bgScript = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync(${JSON.stringify(readyFile)}, '1'); setInterval(() => {}, 1000);`;
+  fs.writeFileSync(
+    fakeBin,
+    `#!/usr/bin/env node
+const fs = require('node:fs');
+const { spawn } = require('node:child_process');
+const bg = spawn(process.execPath, ['-e', ${JSON.stringify(bgScript)}], { stdio: 'inherit' });
+fs.writeFileSync(${JSON.stringify(pidFile)}, String(bg.pid));
+console.log(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'partial' } } }));
+process.on('SIGTERM', () => process.exit(0));
+setInterval(() => {}, 1000);
+`,
+    { mode: 0o755 },
+  );
+
+  let gotPartial = false;
+  const run = startAgent({
+    prompt: 'hi',
+    cwd: tmp,
+    settings: { backend: 'claude' },
+    env: { ...process.env, PATH: `${tmp}:${process.env.PATH || ''}` },
+    onDelta: () => { gotPartial = true; },
+  });
+
+  for (let i = 0; i < 60 && (!fs.existsSync(pidFile) || !fs.existsSync(readyFile) || !gotPartial); i++) {
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(gotPartial, true);
+  assert.equal(fs.existsSync(readyFile), true);
+  const bgPid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+  assert.ok(bgPid > 0);
+
+  run.kill();
+  const res = await run.done;
+  assert.equal(res.error, 'cancelled');
+
+  // 直属子进程收到 SIGTERM 退出后，孙子进程此时仍应存活，直到 2 秒后 SIGKILL 兜底将其杀死
+  await new Promise((r) => setTimeout(r, 150));
+  assert.doesNotThrow(() => process.kill(bgPid, 0), '屏蔽 SIGTERM 的孙子进程在 2 秒兜底前应仍在运行');
+
+  let alive = true;
+  for (let i = 0; i < 80; i++) {
+    try {
+      process.kill(bgPid, 0);
+      await new Promise((r) => setTimeout(r, 50));
+    } catch (e) {
+      if (e.code === 'ESRCH') { alive = false; break; }
+    }
+  }
+  assert.equal(alive, false, '直属子进程先退出后，2 秒 SIGKILL 兜底应清理屏蔽 SIGTERM 的孙子进程');
 });
 
 function rawRequest({ port, method = 'GET', reqPath, headers = {}, body = null }) {

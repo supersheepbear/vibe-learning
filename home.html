@@ -359,7 +359,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   // ---------- 命令行 AI 后端切换 ----------
   const FALLBACK_BACKENDS = {
     claude: { id: 'claude', label: 'Claude Code', cli: 'claude', defaultModel: 'opus', defaultEffort: 'high', models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
-    agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high'] },
     codex: { id: 'codex', label: 'Codex', cli: 'codex', defaultModel: '', defaultEffort: 'high', models: ['', 'gpt-6.1-sol', 'gpt-6.2-sol'], efforts: ['low', 'medium', 'high', 'xhigh'] },
   };
   let engineBackends = data.backends || FALLBACK_BACKENDS;
