@@ -1996,10 +1996,20 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       return;
     }
     if (EXTRACT_RE.test(name)) {
-      const sidecar = name.replace(/\.[^/.]+$/, '') + '.extracted.txt';
-      const hasSidecar = S.filesList.some((f) => f.name === sidecar);
+      const meta = S.fileMeta['files/' + name];
+      let sidecar = meta && meta.extractedPath ? String(meta.extractedPath).replace(/^\.?\/?files\//, '') : '';
+      const stemSidecar = name.replace(/\.[^/.]+$/, '') + '.extracted.txt';
+      if (!sidecar) {
+        if (!S.filesList.length && S.files.list) {
+          try {
+            const res = await S.files.list();
+            S.filesList = arr(res && res.files);
+          } catch { /* 拉取失败则退回按约定名尝试 */ }
+        }
+        if (S.filesList.some((f) => f.name === stemSidecar) || !S.filesList.length) sidecar = stemSidecar;
+      }
       $('modal-title').textContent = name;
-      if (hasSidecar) {
+      if (sidecar) {
         try {
           const f = await S.files.read(sidecar);
           $('modal-body').innerHTML = backBtn + '<p class="hint" style="margin-bottom:10px">下面是自动提取的纯文本副本（' + esc(sidecar) + '）：</p><pre class="raw">' + esc(f.text) + '</pre>';

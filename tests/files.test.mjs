@@ -143,6 +143,11 @@ test('sanitizeUploadName：防路径穿越、去控制字符、拒绝空名和�
   const cut = sanitizeUploadName(longCn);
   assert.ok(cut.endsWith('.markdown'));
   assert.ok(Buffer.byteLength(cut, 'utf8') <= 140);
+
+  const longExtracted = '非常长的中文文档名'.repeat(10) + '.extracted.txt';
+  const cutExtracted = sanitizeUploadName(longExtracted);
+  assert.ok(cutExtracted.endsWith('.extracted.txt'));
+  assert.ok(Buffer.byteLength(cutExtracted, 'utf8') <= 140);
 });
 
 test('uniqueFilePath：重名追加 -2/-3 且严格留在 files/ 目录内', (t) => {
@@ -213,6 +218,61 @@ test('extractTextSidecar：真实 DOCX/XLSX/PDF 提取、zip bomb 拦截与损�
   const badPdf = path.join(tmp, 'broken.pdf');
   fs.writeFileSync(badPdf, 'not a pdf at all');
   assert.equal(await extractTextSidecar(badPdf), null);
+
+  // 接近 140 字节的中文长文件名 DOCX/PDF 提取，文本副本保留完整 .extracted.txt 且不超字节上限
+  const longStem = '测试长中文文档'.repeat(7); // 42 chars * 3 = 126 bytes
+  const longDocxPath = path.join(tmp, `${longStem}.docx`);
+  makeDocx(longDocxPath);
+  const longDocxSidecar = await extractTextSidecar(longDocxPath);
+  assert.ok(longDocxSidecar && fs.existsSync(longDocxSidecar));
+  assert.ok(path.basename(longDocxSidecar).endsWith('.extracted.txt'));
+  assert.ok(Buffer.byteLength(path.basename(longDocxSidecar), 'utf8') <= 140);
+
+  if (fs.existsSync('/usr/bin/pdftotext')) {
+    const longPdfPath = path.join(tmp, `${longStem}.pdf`);
+    fs.writeFileSync(longPdfPath, makeMinimalPdf('Long Chinese PDF'));
+    const longPdfSidecar = await extractTextSidecar(longPdfPath);
+    assert.ok(longPdfSidecar && fs.existsSync(longPdfSidecar));
+    assert.ok(path.basename(longPdfSidecar).endsWith('.extracted.txt'));
+    assert.ok(Buffer.byteLength(path.basename(longPdfSidecar), 'utf8') <= 140);
+  }
+});
+
+test('saveUploadStream：早期 aborted / 首包超限 / 干净 destroy() 均不留 .tmp-* 且不挂起', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-stream-early-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const filesDir = path.join(tmp, 'files');
+
+  // ① 刚启动立刻触发 aborted
+  const abortReq = new Readable({ read() {} });
+  const pAbort = saveUploadStream(abortReq, tmp, 'abort.txt', 1024);
+  abortReq.emit('aborted');
+  const rAbort = await pAbort;
+  assert.equal(rAbort.ok, false);
+  assert.equal(rAbort.status, 400);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fs.readdirSync(filesDir), []);
+
+  // ② 首包即超限
+  const firstBigReq = new Readable({ read() {} });
+  const pFirstBig = saveUploadStream(firstBigReq, tmp, 'first-big.txt', 500);
+  firstBigReq.push(Buffer.alloc(1024, 65));
+  const rFirstBig = await pFirstBig;
+  assert.equal(rFirstBig.ok, false);
+  assert.equal(rFirstBig.status, 413);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fs.readdirSync(filesDir), []);
+
+  // ③ 干净 req.destroy()（仅发 close，不发 aborted/end）
+  const destroyReq = new Readable({ read() {} });
+  const pDestroy = saveUploadStream(destroyReq, tmp, 'destroy.txt', 1024);
+  destroyReq.push(Buffer.from('partial'));
+  destroyReq.destroy();
+  const rDestroy = await pDestroy;
+  assert.equal(rDestroy.ok, false);
+  assert.equal(rDestroy.status, 400);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fs.readdirSync(filesDir), []);
 });
 
 test('saveUploadStream：流式写盘、空文件 400、超限 413 且无残留临时文件', async (t) => {

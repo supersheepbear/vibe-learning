@@ -398,6 +398,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     $('go').disabled = true;
     $('btn-attach').disabled = true;
     say('');
+    let createdSlug = '';
     try {
       const files = pendingFiles.slice();
       const r = await fetch('/api/new', {
@@ -407,6 +408,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       });
       const j = await r.json();
       if (!r.ok || !j.slug) throw new Error(j.error || 'new');
+      createdSlug = j.slug;
       if (files.length) {
         const uploaded = [];
         for (let i = 0; i < files.length; i++) {
@@ -420,15 +422,23 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
           if (!up.ok || !uj.ok) throw new Error(uj.error || 'upload');
           uploaded.push(uj);
         }
-        await fetch('/' + encodeURIComponent(j.slug) + '/api/prepare', {
+        const pr = await fetch('/' + encodeURIComponent(j.slug) + '/api/prepare', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ q: text, attachments: uploaded.map((u) => u.path) }),
         });
+        if (!pr.ok) {
+          const pj = await pr.json().catch(() => ({}));
+          console.warn('prepare failed', pr.status, pj);
+          throw new Error(pj.error || 'prepare');
+        }
         try { sessionStorage.setItem('vl:init-att:' + j.slug, JSON.stringify(uploaded)); } catch {}
       }
       location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(text);
     } catch (err) {
+      if (createdSlug) {
+        await fetch('/api/project?slug=' + encodeURIComponent(createdSlug), { method: 'DELETE' }).catch(() => {});
+      }
       say(location.protocol === 'file:' ? '没连上本机服务。' : err && err.message === 'too_large' ? '有文件超过 15 MB 上限。' : '没开成，再试一次。');
       busy = false;
       $('go').disabled = false;

@@ -204,21 +204,35 @@ function truncateUtf8(str, maxBytes) {
   return out;
 }
 
-// 清洗上传文件名：只保留 basename，去控制字符和分隔符，拒绝空名或隐藏名，截断过长文件名时保留扩展名
+const MAX_NAME_BYTES = 140;
+
+function splitExt(name) {
+  if (/\.extracted\.txt$/i.test(name) && name.length > 14) {
+    return { stem: name.slice(0, -14), ext: name.slice(-14) };
+  }
+  const ext = path.posix.extname(name);
+  if (ext && ext.length < name.length && Buffer.byteLength(ext, 'utf8') <= 24) {
+    return { stem: name.slice(0, name.length - ext.length), ext };
+  }
+  return { stem: name, ext: '' };
+}
+
+function fitNameWithSuffix(stem, suffix, ext) {
+  const maxStemBytes = Math.max(16, MAX_NAME_BYTES - Buffer.byteLength(suffix + ext, 'utf8'));
+  const cutStem = truncateUtf8(stem, maxStemBytes).replace(/[. ]+$/, '') || 'file';
+  return `${cutStem}${suffix}${ext}`;
+}
+
+// 清洗上传文件名：只保留 basename，去控制字符和分隔符，拒绝空名或隐藏名，截断过长文件名时保留扩展名（含 .extracted.txt 复合后缀）
 export function sanitizeUploadName(rawName) {
   const normalized = String(rawName ?? '')
     .replace(/[\x00-\x1f\x7f]/g, '')
     .replace(/\\/g, '/');
   let base = path.posix.basename(normalized).replace(/[\\/]/g, '').trim();
   if (!base || base.startsWith('.')) return `file-${Date.now()}`;
-  if (Buffer.byteLength(base, 'utf8') > 140) {
-    const ext = path.posix.extname(base);
-    const hasExt = ext && ext.length < base.length && Buffer.byteLength(ext, 'utf8') <= 24;
-    const stem = hasExt ? base.slice(0, base.length - ext.length) : base;
-    const keepExt = hasExt ? ext : '';
-    const maxStemBytes = Math.max(16, 140 - Buffer.byteLength(keepExt, 'utf8'));
-    const cutStem = truncateUtf8(stem, maxStemBytes).trimEnd();
-    base = (cutStem || 'file') + keepExt;
+  if (Buffer.byteLength(base, 'utf8') > MAX_NAME_BYTES) {
+    const { stem, ext } = splitExt(base);
+    base = fitNameWithSuffix(stem, '', ext);
   }
   return base;
 }
@@ -236,16 +250,14 @@ function existsEntry(p) {
 export function uniqueFilePath(filesDir, safeName) {
   const base = path.resolve(filesDir);
   const clean = sanitizeUploadName(safeName);
-  const rawExt = path.posix.extname(clean);
-  const ext = rawExt && rawExt.length < clean.length ? rawExt : '';
-  const stem = ext ? clean.slice(0, clean.length - ext.length) : clean;
+  const { stem, ext } = splitExt(clean);
   for (let n = 1; n < 10000; n++) {
-    const candName = n === 1 ? clean : `${stem}-${n}${ext}`;
+    const candName = n === 1 ? clean : fitNameWithSuffix(stem, `-${n}`, ext);
     const abs = path.resolve(base, candName);
     if (!abs.startsWith(base + path.sep)) throw new Error('path_escape');
     if (!existsEntry(abs)) return abs;
   }
-  return path.resolve(base, `${stem}-${Date.now()}${ext}`);
+  return path.resolve(base, fitNameWithSuffix(stem, `-${Date.now()}`, ext));
 }
 
 function detectFileKind(absPath) {
@@ -318,7 +330,10 @@ export async function saveUploadStream(req, projectDir, rawName, maxBytes = MAX_
   const tmpName = `.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const tmpPath = path.join(filesDir, tmpName);
 
+  let tmpDeleted = false;
   const cleanupTmp = () => {
+    if (tmpDeleted) return;
+    tmpDeleted = true;
     try { fs.unlinkSync(tmpPath); } catch { /* 已清理 */ }
   };
 
@@ -327,28 +342,64 @@ export async function saveUploadStream(req, projectDir, rawName, maxBytes = MAX_
     let size = 0;
     let settled = false;
     let draining = false;
+    let wsClosed = false;
+    let wsFinished = false;
+    let reqEnded = false;
+    let failed = false;
+    let failureRes = null;
 
-    const finish = (res) => {
-      if (settled) return;
-      settled = true;
+    const detachReq = () => {
       req.removeListener('data', onData);
       req.removeListener('end', onEnd);
-      req.removeListener('error', onErr);
+      req.removeListener('error', onReqErr);
       req.removeListener('aborted', onAbort);
-      ws.removeListener('error', onErr);
+      req.removeListener('close', onReqClose);
+    };
+
+    const finalize = (res) => {
+      if (settled) return;
+      settled = true;
+      detachReq();
+      ws.removeListener('error', onWsErr);
+      ws.removeListener('open', onWsOpen);
+      ws.removeListener('close', onWsClose);
       ws.removeListener('finish', onWsFinish);
       resolve(res);
     };
 
     const fail = (status, error) => {
+      if (failed || settled) return;
+      failed = true;
+      failureRes = { ok: false, status, error };
+      detachReq();
       try { req.pause(); } catch { /* ignore */ }
-      ws.destroy();
-      cleanupTmp();
-      finish({ ok: false, status, error });
+      if (wsClosed) {
+        cleanupTmp();
+        finalize(failureRes);
+      } else {
+        ws.destroy();
+      }
+    };
+
+    const onWsOpen = () => {
+      if (failed && !ws.destroyed) ws.destroy();
+    };
+
+    const onWsClose = () => {
+      wsClosed = true;
+      if (failed) {
+        cleanupTmp();
+        finalize(failureRes);
+      } else if (wsFinished) {
+        finalize({ ok: true, size });
+      } else if (!settled) {
+        cleanupTmp();
+        finalize({ ok: false, status: 400, error: 'upload_error' });
+      }
     };
 
     const onData = (chunk) => {
-      if (settled) return;
+      if (failed || settled) return;
       size += chunk.length;
       if (size > maxBytes) {
         fail(413, 'too_large');
@@ -359,13 +410,14 @@ export async function saveUploadStream(req, projectDir, rawName, maxBytes = MAX_
         req.pause();
         ws.once('drain', () => {
           draining = false;
-          if (!settled) req.resume();
+          if (!failed && !settled) req.resume();
         });
       }
     };
 
     const onEnd = () => {
-      if (settled) return;
+      reqEnded = true;
+      if (failed || settled) return;
       if (size === 0) {
         fail(400, 'empty');
         return;
@@ -374,18 +426,24 @@ export async function saveUploadStream(req, projectDir, rawName, maxBytes = MAX_
     };
 
     const onWsFinish = () => {
-      finish({ ok: true, size });
+      wsFinished = true;
+      if (!failed && wsClosed) finalize({ ok: true, size });
     };
 
     const onAbort = () => fail(400, 'aborted');
-    const onErr = () => fail(400, 'upload_error');
+    const onReqClose = () => { if (!reqEnded && !failed && !settled) fail(400, 'aborted'); };
+    const onReqErr = () => fail(400, 'upload_error');
+    const onWsErr = () => fail(500, 'write_failed');
 
-    ws.on('error', onErr);
-    ws.on('finish', onWsFinish);
+    ws.once('open', onWsOpen);
+    ws.once('close', onWsClose);
+    ws.once('error', onWsErr);
+    ws.once('finish', onWsFinish);
     req.on('data', onData);
     req.on('end', onEnd);
     req.on('aborted', onAbort);
-    req.on('error', onErr);
+    req.on('close', onReqClose);
+    req.on('error', onReqErr);
   });
 
   if (!streamRes.ok) return streamRes;
