@@ -36,6 +36,7 @@ export const BACKENDS = {
 };
 
 const BACKEND_IDS = Object.keys(BACKENDS);
+export const VALID_THEMES = ['auto', 'paper', 'ink', 'night'];
 const CODEX_SANDBOXES = ['read-only', 'workspace-write'];
 const AGY_SUFFIX_RE = /^(.+)-(low|medium|high|xhigh|max)$/;
 const AGY_SYNCABLE_EFFORTS = new Set(['low', 'medium', 'high']);
@@ -89,6 +90,7 @@ export function normalizeSettings(rawSettings, env = process.env) {
   const out = {
     backend: BACKEND_IDS.includes(raw.backend) ? raw.backend : 'claude',
     readAnywhere: raw.readAnywhere === true,
+    theme: VALID_THEMES.includes(raw.theme) ? raw.theme : 'auto',
     backends: {
       claude: {
         model: pickModel(rc.model, BACKENDS.claude.defaultModel, false),
@@ -143,7 +145,7 @@ export function normalizeSettings(rawSettings, env = process.env) {
   return out;
 }
 
-const TOP_KEYS = new Set(['backend', 'readAnywhere', 'backends']);
+const TOP_KEYS = new Set(['backend', 'readAnywhere', 'theme', 'backends']);
 const BACKEND_FIELD_KEYS = {
   claude: new Set(['model', 'effort']),
   agy: new Set(['model', 'effort', 'useAswap', 'account', 'allowWrite']),
@@ -165,6 +167,12 @@ export function validateSettingsPatch(body) {
   if ('readAnywhere' in body) {
     if (typeof body.readAnywhere !== 'boolean') return { ok: false, error: 'readAnywhere 必须是布尔值' };
     patch.readAnywhere = body.readAnywhere;
+  }
+  if ('theme' in body) {
+    if (typeof body.theme !== 'string' || !VALID_THEMES.includes(body.theme)) {
+      return { ok: false, error: '未知主题，只能选 auto、paper、ink 或 night' };
+    }
+    patch.theme = body.theme;
   }
 
   if ('backends' in body) {
@@ -215,6 +223,7 @@ export function mergeSettingsPatch(rawSettings, patch) {
   const base = isPlainObject(rawSettings) ? structuredClone(rawSettings) : {};
   if ('backend' in patch) base.backend = patch.backend;
   if ('readAnywhere' in patch) base.readAnywhere = patch.readAnywhere;
+  if ('theme' in patch) base.theme = patch.theme;
   if (!isPlainObject(base.backends)) base.backends = {};
   if (patch.backends) {
     for (const [b, cfg] of Object.entries(patch.backends)) {

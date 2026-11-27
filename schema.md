@@ -5,7 +5,7 @@
 | 文件 | 谁写 | 内容 |
 |---|---|---|
 | `profile.json` | 学习者（可选） | `{"learner": "学习者是谁、喜欢怎么学"}`，新开的项目都带上这段；没有就用默认的 |
-| `settings.json` | 学习者或网页右上角开关 | AI 后端选择和读取范围配置，格式见下方「settings.json」一节 |
+| `settings.json` | 学习者或网页右上角开关 | AI 后端选择、网页配色主题（`theme`）和读取范围配置，格式见下方「settings.json」一节 |
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
@@ -37,6 +37,8 @@
   "starters": ["可以从这里问起的问题，2 到 4 个"],
   "createdAt": "2026-10-27T00:00:00.000Z",
   "depth": "standard",                // 可选：讲解深度，simple（浅显）| standard（适中，默认）| deep（深入）；缺省按 standard
+  "style": "direct",                  // 可选：讲解风格，direct（直白讲解，默认）| 3b1b | feynman | socratic | textbook | engineering
+  "styleNote": "",                    // 可选：补充一句风格说明（不超过 160 字）
   "preparing": true,                  // 只在刚开的项目上：后台还在起标题、写底稿；写好了就去掉
   "intake": {                         // 可选：首页选「先摸底」完成摸底后由服务写入，供开题和首次回答参考
     "at": "2026-10-27T00:00:00.000Z",
@@ -118,6 +120,7 @@
 {
   "backend": "claude",                // 当前使用的命令行 AI：claude | agy | codex，默认 claude
   "readAnywhere": false,              // 为 true 时允许 AI 读取整台电脑的文件，默认 false
+  "theme": "auto",                    // 可选：网页配色主题，auto（跟随系统，默认）| paper（护眼暖纸）| ink（极简黑白）| night（深色护眼）
   "backends": {
     "claude": { "model": "opus", "effort": "high" },
     "agy": {
@@ -136,4 +139,12 @@
 }
 ```
 
-服务还认这些环境变量（设置后优先于 `settings.json`）：`VIBE_LEARNING_BACKEND`、`VIBE_LEARNING_MODEL`、`VIBE_LEARNING_EFFORT`、`VIBE_LEARNING_AGY_USE_ASWAP`（`0/false` 或 `1/true`）、`VIBE_LEARNING_AGY_ACCOUNT`、`VIBE_LEARNING_CODEX_SANDBOX`、`VIBE_LEARNING_HOST`、`VIBE_LEARNING_ALLOWED_HOSTS`（逗号分隔的允许访问域名或 `host:port`）、`VIBE_LEARNING_NO_OPEN=1`。
+服务还认这些环境变量（设置后优先于 `settings.json`）：`VIBE_LEARNING_BACKEND`、`VIBE_LEARNING_MODEL`、`VIBE_LEARNING_EFFORT`、`VIBE_LEARNING_AGY_USE_ASWAP`（`0/false` 或 `1/true`）、`VIBE_LEARNING_AGY_ACCOUNT`、`VIBE_LEARNING_CODEX_SANDBOX`、`VIBE_LEARNING_HOST`、`VIBE_LEARNING_ALLOWED_HOSTS`（逗号分隔的允许访问域名或 `host:port`）、`VIBE_LEARNING_NO_OPEN=1`、`VIBE_LEARNING_NOTES_DIR`（覆盖笔记导出目录）。
+
+## notes/ 导出目录
+
+学习页顶栏点「存笔记」导出的文件，默认写在本仓库根目录下的 `notes/` 文件夹（已列入 `.gitignore`，不提交到 git；环境变量 `VIBE_LEARNING_NOTES_DIR` 可改路径）：
+
+- 命名格式：`<YYYY-MM-DD>-<slug>-<短标题>.md` 或 `.html`（重名自动追加 `-2`、`-3`）。
+- Markdown 笔记带 YAML frontmatter、`==高亮标黄==` 与备注引用块；当问答里有 SVG 配图（`draw` 或 `steps`）时，清理后的独立 `.svg` 存在 `notes/<同名>.assets/fig-N.svg` 并用相对路径引用。
+- 单文件离线 HTML 笔记内联主题样式与清理后的 SVG 图，含 `steps` 翻页脚本，可直接双击离线打开。

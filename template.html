@@ -37,7 +37,7 @@
   --z: clamp(1, 100vw / 1440px, 1.3);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]), :root[data-theme="auto"] {
     --paper: #0F141A; --sheet: #161C24; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #27303B;
     --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #222A4D;
     --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
@@ -46,6 +46,33 @@
     --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
   }
+}
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --paper: #F5F0E6; --sheet: #FFFDF8; --ink: #2B2620; --ink-2: #5A5146; --ink-3: #8C8275; --rule: #E3DBCE;
+  --accent: #8C4A27; --accent-ink: #FFFFFF; --accent-soft: #F3E5D8;
+  --marker: #F7D874; --marker-ink: #352700; --sel: rgba(140, 74, 39, .18);
+  --ok: #2E6F4E; --ok-soft: #E0EFE6; --code-bg: #ECE5D8;
+  --r-contains: #8C4A27; --r-isa: #6B4FBB; --r-needs: #0F7B8A; --r-causes: #B4590A; --r-contrast: #B3261E; --r-extends: #2E6F4E; --r-example: #8C8275;
+  --shadow: 0 1px 2px rgba(43, 38, 32, .05), 0 8px 28px rgba(43, 38, 32, .07);
+}
+:root[data-theme="ink"] {
+  color-scheme: light;
+  --paper: #F7F7F7; --sheet: #FFFFFF; --ink: #111111; --ink-2: #444444; --ink-3: #767676; --rule: #DCDCDC;
+  --accent: #111111; --accent-ink: #FFFFFF; --accent-soft: #EAEAEA;
+  --marker: #FFE47A; --marker-ink: #2B2200; --sel: rgba(17, 17, 17, .14);
+  --ok: #1F6E43; --ok-soft: #E3F2E9; --code-bg: #EFEFEF;
+  --r-contains: #111111; --r-isa: #555555; --r-needs: #2D6A73; --r-causes: #9A4B08; --r-contrast: #A62119; --r-extends: #1F6E43; --r-example: #767676;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06);
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --paper: #0F141A; --sheet: #161C24; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #27303B;
+  --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #222A4D;
+  --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
+  --ok: #5BC693; --ok-soft: #163126; --code-bg: #1C242E;
+  --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
 }
 /* 页的颜色：学习者给重点备注页标的色。--tc 是很淡的底色，--te 是同色深一点，用在细线和圆点上。黄色留给标记，不在这里。
    颜色都是平的，不用渐变：备注页顶上引用那段放进一个圆角色块；侧栏卡片、地图里那一页的块整块上色；页面背景不动 */
@@ -67,7 +94,8 @@
 [data-tag="magenta"] { --tc: #FBECFC; --te: #AB4ABA; }
 [data-tag="gray"] { --tc: #F0F0F3; --te: #8B8D98; }
 [data-tag="slate"] { --tc: #E8EEF3; --te: #5E7184; }
-@media (prefers-color-scheme: dark) { [data-tag] { --tc: color-mix(in srgb, var(--te) 18%, var(--sheet)); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) [data-tag], :root[data-theme="auto"] [data-tag] { --tc: color-mix(in srgb, var(--te) 18%, var(--sheet)); } }
+:root[data-theme="night"] [data-tag] { --tc: color-mix(in srgb, var(--te) 18%, var(--sheet)); }
 html { height: 100%; box-sizing: border-box; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -644,7 +672,20 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   .intake-card { padding: 16px; }
   .intake-foot .intake-skip { margin-left: 0; }
 }
+.intake-prefs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.intake-style { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--ink-2); }
+.intake-style select { border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); color: var(--ink); padding: 4px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.note-wrap { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.note-sec { display: flex; flex-direction: column; gap: 8px; }
+.note-sec h3 { margin: 0; font-size: 13px; color: var(--ink-3); font-weight: 600; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--ok); background: var(--ok-soft); color: var(--ok); border-radius: 8px; font-size: 13px; }
+.note-saved code { font-family: var(--f-mono); font-size: 12px; word-break: break-all; }
+.note-saved-acts { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; }
+.note-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); font-size: 13.5px; }
+.note-row a.btn { text-decoration: none; flex-shrink: 0; }
 </style>
+<script>try{var t=localStorage.getItem('vl:theme');if(t==='paper'||t==='ink'||t==='night')document.documentElement.dataset.theme=t;}catch{}</script>
 
 <div class="app" id="app">
   <header class="top">
@@ -655,6 +696,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     <button type="button" class="btn" id="btn-video" hidden>视频</button>
     <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>复述</button>
     <button type="button" class="btn" id="btn-quiz" hidden>考考我</button>
+    <button type="button" class="btn" id="btn-note" hidden>存笔记</button>
     <button type="button" class="btn" id="btn-files" title="项目文件和本机资料路径">资料</button>
     <button type="button" class="btn" id="btn-map" title="所有页和问题画成一张地图">地图</button>
     <button type="button" class="btn epill" id="btn-engine" title="切换命令行 AI 后端">Claude Code · opus</button>
@@ -696,6 +738,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     <div class="epop-row"><label for="ep-sandbox">权限模式</label><select id="ep-sandbox"><option value="read-only">只读（默认）</option><option value="workspace-write">允许写入并联网</option></select></div>
   </div>
   <div class="epop-row"><label>讲解深度</label><div class="epop-tabs" id="ep-depth" role="radiogroup" aria-label="讲解深度"><button type="button" data-depth="simple">浅显</button><button type="button" data-depth="standard">适中</button><button type="button" data-depth="deep">深入</button></div></div>
+  <div class="epop-row"><label for="ep-style">讲解风格</label><select id="ep-style"><option value="direct">直白讲解</option><option value="3b1b">3Blue1Brown 直觉</option><option value="feynman">费曼落地拆解</option><option value="socratic">苏格拉底引导</option><option value="textbook">硬核教科书</option><option value="engineering">工程实战</option></select><input type="text" id="ep-style-note" maxlength="160" placeholder="可选：补充一句风格要求（160 字内）"></div>
+  <div class="epop-row"><label for="ep-theme">页面主题</label><select id="ep-theme"><option value="auto">跟随系统</option><option value="paper">护眼暖纸</option><option value="ink">极简黑白</option><option value="night">深色护眼</option></select></div>
   <p class="epop-hint" id="ep-ovr" hidden>部分选项正由启动环境变量固定，保存后将在未固定时生效。</p>
   <p class="epop-err" id="ep-err" hidden></p>
   <div class="epop-foot"><button type="submit" class="btn primary sm" id="ep-save">保存</button></div>
@@ -732,13 +776,41 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   const KINDS = { draw: '图', steps: '一步步的图', tree: '组成', web: '关系', flow: '流程', compare: '对比', cause: '因果', analogy: '类比', layers: '分层', instance: '实物', timeline: '历史', scale: '尺度', formula: '公式' };
   const DEPTHS = { simple: '浅显', standard: '适中', deep: '深入' };
   const topicDepth = () => (DEPTHS[TOPIC.depth] ? TOPIC.depth : 'standard');
+  const STYLES = {
+    direct: { id: 'direct', label: '直白讲解', rule: '' },
+    '3b1b': { id: '3b1b', label: '3Blue1Brown 直觉', rule: '先用几何画面、空间直觉或数量变化带出核心想法，一步步引出为什么非这样不可，再点出对应的术语和公式。' },
+    feynman: { id: 'feynman', label: '费曼落地拆解', rule: '从初学者完全听得懂的日常经验或简单场景切入，拆成少而清的因果步骤，不跳步、不堆术语，每个新概念紧跟大白话。' },
+    socratic: { id: 'socratic', label: '苏格拉底引导', rule: '先抛出 1 到 2 个点中要害的思考问题或反直觉卡点，顺着学习者可能的想法逐步拆开并点破规律，最后收成核心模型。' },
+    textbook: { id: 'textbook', label: '硬核教科书', rule: '用严谨准确的定义、前提条件、推导链条、边界与反例组织讲解，术语规范完整，公式和结构图保持精确。' },
+    engineering: { id: 'engineering', label: '工程实战', rule: '围绕真实系统怎么落地、常见坑、性能或稳定性权衡、排查路径和配置或代码实例来写，少讲空泛概念。' },
+  };
+  const VALID_THEMES = ['auto', 'paper', 'ink', 'night'];
+  const topicStyle = () => (STYLES[TOPIC.style] ? TOPIC.style : 'direct');
+  const topicStyleNote = () => (typeof TOPIC.styleNote === 'string' ? TOPIC.styleNote.replace(/[\r\n\0]+/g, ' ').trim().slice(0, 160) : '');
+  const normalizeTheme = (v) => (VALID_THEMES.includes(v) ? v : 'auto');
+  function applyTheme(t, persistLocal = true) {
+    const nt = normalizeTheme(t);
+    if (nt === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = nt;
+    if (persistLocal) { try { localStorage.setItem('vl:theme', nt); } catch {} }
+  }
+  function styleInstructionText() {
+    const s = topicStyle();
+    const note = topicStyleNote();
+    if (s === 'direct' && !note) return '';
+    const lines = ['【讲解风格要求】'];
+    if (s !== 'direct') lines.push('当前风格「' + STYLES[s].label + '」：' + STYLES[s].rule);
+    else lines.push('当前风格：直白讲解（按回答格式默认方式展开）。');
+    if (note) lines.push('补充风格要求：' + note);
+    return lines.join('\n');
+  }
   const REL = { contains: '包含', partOf: '属于', isa: '是一种', kind: '它的一种', needs: '依赖', usedBy: '被依赖', causes: '导致', because: '起因', contrast: '对比', extends: '延伸', example: '例子' };
   const FALLBACK_BACKENDS = {
     claude: { id: 'claude', label: 'Claude Code', cli: 'claude', defaultModel: 'opus', defaultEffort: 'high', models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
     agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high'] },
     codex: { id: 'codex', label: 'Codex', cli: 'codex', defaultModel: '', defaultEffort: 'high', models: ['', 'gpt-6.1-sol', 'gpt-6.2-sol'], efforts: ['low', 'medium', 'high', 'xhigh'] },
   };
-  const FALLBACK_SETTINGS = { backend: 'claude', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };
+  const FALLBACK_SETTINGS = { backend: 'claude', theme: 'auto', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };
   function errText(code, backendId) {
     const b = backendId || (S.engine && S.engine.backend) || 'claude';
     const meta = (S.backends && S.backends[b]) || FALLBACK_BACKENDS[b] || FALLBACK_BACKENDS.claude;
@@ -1220,6 +1292,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       : d === 'deep'
       ? '【讲解深度：深入】\n文字完整展开底层机制、工程权衡、边界条件、反例及必要公式或代码片段，配精确的结构或分步图示。'
       : '';
+    const styleExtra = styleInstructionText();
     return [
       '你是学习者的导师。他在自己电脑上的学习页面里问你问题；页面会把你的输出画成带图的回答。',
       '学习者：' + (TOPIC.learner || '没有说明'),
@@ -1228,6 +1301,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       TOPIC.brief ? '【底稿：整理好的背景】\n' + TOPIC.brief : '',
       intakeExtra,
       depthExtra,
+      styleExtra,
       '【回答格式】\n' + SPEC,
       courseBrief(t, near),
       retell ? retellBrief(t) : '',
@@ -1777,9 +1851,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 
   function intakeDepthHTML(disabled) {
     const cur = topicDepth();
-    return '<div class="intake-depth"><span>讲解深度</span><div class="depth-pills" role="radiogroup" aria-label="讲解深度">' +
+    const curStyle = topicStyle();
+    return '<div class="intake-prefs"><div class="intake-depth"><span>讲解深度</span><div class="depth-pills" role="radiogroup" aria-label="讲解深度">' +
       Object.keys(DEPTHS).map((d) => '<button type="button" class="depth-pill' + (cur === d ? ' on' : '') + '" data-intake-depth="' + d + '" aria-pressed="' + (cur === d ? 'true' : 'false') + '"' + (disabled ? ' disabled' : '') + '>' + DEPTHS[d] + '</button>').join('') +
-      '</div></div>';
+      '</div></div><label class="intake-style"><span>讲解风格</span><select data-intake-style aria-label="讲解风格"' + (disabled ? ' disabled' : '') + '>' +
+      Object.values(STYLES).map((st) => '<option value="' + esc(st.id) + '"' + (curStyle === st.id ? ' selected' : '') + '>' + esc(st.label) + '</option>').join('') +
+      '</select></label></div>';
   }
   function intakeHTML() {
     const it = S.intake;
@@ -1841,6 +1918,23 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       }).catch(() => {});
     }
   }
+  async function setTopicStyle(s, saveRemote) {
+    if (!STYLES[s]) return;
+    TOPIC.style = s;
+    renderEngineBtn();
+    document.querySelectorAll('#intake-card [data-intake-style]').forEach((el) => { el.value = s; });
+    if (!$('epop').hidden) {
+      epStyleDraft = s;
+      $('ep-style').value = s;
+    }
+    if (saveRemote && /^https?:$/.test(location.protocol) && S.sample) {
+      fetch('api/prefs', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ style: s }),
+      }).catch(() => {});
+    }
+  }
   async function fetchIntakeRound() {
     const it = S.intake;
     if (!it) return;
@@ -1855,7 +1949,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const r = await fetch('api/intake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: it.q, attachments: it.attachments, history: it.history, depth: topicDepth() }),
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, history: it.history, depth: topicDepth(), style: topicStyle(), styleNote: topicStyleNote() }),
         signal: ctl.signal,
       });
       const j = await r.json().catch(() => ({}));
@@ -1915,7 +2009,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const r = await fetch('api/intake/finish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: it.q, attachments: it.attachments, rounds, depth: topicDepth() }),
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, rounds, depth: topicDepth(), style: topicStyle(), styleNote: topicStyleNote() }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.message || j.error || 'finish_failed');
@@ -1951,9 +2045,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // ---------- 考考我：随堂小测 ----------
   let quizCtl = null;
   let quizState = null;
+  let noteCtl = null;
+  let noteState = null;
   function closeModal() {
     if (quizCtl) { quizCtl.abort(); quizCtl = null; }
+    if (noteCtl) { noteCtl.abort(); noteCtl = null; }
     quizState = null;
+    noteState = null;
     $('modal').hidden = true;
   }
   function qaQuizSummary(qa) {
@@ -2051,17 +2149,151 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (S.page === RT || retellOf(S.page)) return false;
     return pageQAs(S.page).some((q) => !isLesson(q) && !(S.pending && S.pending.retryId === q.id));
   }
+  function hasAnyCompletedQA() {
+    return S.qas.some((q) => !(S.pending && S.pending.retryId === q.id));
+  }
+  function hasPageCompletedQA() {
+    if (S.page === RT) return retellPages().some((t) => pageQAs(t).length > 0);
+    return pageQAs(S.page).some((q) => !(S.pending && S.pending.retryId === q.id));
+  }
+  function renderNoteModalBody() {
+    if (!noteState) return;
+    const ns = noteState;
+    $('modal-title').textContent = ns.preview ? ns.preview.name : '存为学习笔记';
+    if (ns.preview) {
+      const dl = 'api/note-download?file=' + encodeURIComponent(ns.preview.name);
+      $('modal-body').innerHTML = '<div class="note-wrap"><div class="modal-back"><button type="button" class="btn sm" id="note-preview-back">← 返回存笔记</button> <a class="btn sm primary" id="note-preview-dl" href="' + esc(dl) + '" download="' + esc(ns.preview.name) + '">下载文件</a></div>' +
+        '<div class="md">' + md(ns.preview.text) + '</div></div>';
+      return;
+    }
+    const pageOk = hasPageCompletedQA();
+    const dis = ns.loading ? ' disabled' : '';
+    const scopePills = '<div class="depth-pills" role="radiogroup" aria-label="导出范围">' +
+      '<button type="button" class="depth-pill' + (ns.scope === 'page' ? ' on' : '') + '" data-note-scope="page" aria-pressed="' + (ns.scope === 'page' ? 'true' : 'false') + '"' + (!pageOk || ns.loading ? ' disabled' : '') + '>当前页</button>' +
+      '<button type="button" class="depth-pill' + (ns.scope === 'all' ? ' on' : '') + '" data-note-scope="all" aria-pressed="' + (ns.scope === 'all' ? 'true' : 'false') + '"' + dis + '>整个项目</button></div>';
+    const actionsHtml = '<div class="note-actions">' +
+      '<button type="button" class="btn" id="note-exp-md" data-note-export="md"' + dis + '>存为 Markdown（.md）</button>' +
+      '<button type="button" class="btn" id="note-exp-html" data-note-export="html"' + dis + '>存为离线 HTML（.html）</button>' +
+      '<button type="button" class="btn primary" id="note-exp-ai" data-note-export="ai-md"' + dis + '>AI 提炼成结构化笔记</button>' +
+      (ns.loading && ns.format === 'ai-md' ? '<button type="button" class="btn" id="note-ai-cancel">取消提炼</button>' : '') +
+      '</div>';
+    const statusHtml = ns.loading
+      ? '<div class="status">' + (ns.format === 'ai-md' ? '正在请 AI 梳理结构化笔记…' : '正在导出笔记…') + '</div>'
+      : ns.error
+      ? '<p class="intake-err">' + esc(ns.error) + '</p>'
+      : ns.saved
+      ? '<div class="note-saved"><div>已保存到 <code>' + esc(ns.saved.relPath || ('notes/' + ns.saved.file)) + '</code>' + (ns.saved.assetsCount ? '（含 ' + ns.saved.assetsCount + ' 张配图）' : '') + '</div>' +
+        '<div class="note-saved-acts">' + (ns.saved.format !== 'html' ? '<button type="button" class="btn sm" data-note-preview="' + esc(ns.saved.file) + '">预览</button>' : '') +
+        '<a class="btn sm primary" id="note-dl-btn" href="' + esc(ns.saved.downloadUrl || ('api/note-download?file=' + encodeURIComponent(ns.saved.file))) + '" download="' + esc(ns.saved.file) + '">下载</a></div></div>'
+      : '';
+    const listHtml = ns.list.length
+      ? '<div class="files-list">' + ns.list.map((it) => {
+          const dl = 'api/note-download?file=' + encodeURIComponent(it.file);
+          return '<div class="note-row"><span class="file-name" title="' + esc(it.relPath) + '">' + esc(it.file) + '</span>' +
+            '<span class="file-meta">' + esc(it.format === 'html' ? 'HTML' : 'MD') + ' · ' + esc(fmtSize(it.size)) + '</span>' +
+            (it.format !== 'html' ? '<button type="button" class="btn sm" data-note-preview="' + esc(it.file) + '">预览</button>' : '') +
+            '<a class="btn sm" href="' + esc(dl) + '" download="' + esc(it.file) + '">下载</a></div>';
+        }).join('') + '</div>'
+      : '<p class="hint">' + (ns.listLoaded ? '这个项目还没有保存过笔记。' : '导出后默认保存在仓库的 notes/ 目录下，也可以直接下载。') + '</p>';
+    $('modal-body').innerHTML = '<div class="note-wrap">' +
+      '<section class="note-sec"><h3>导出范围</h3>' + scopePills + '</section>' +
+      '<section class="note-sec"><h3>选择格式</h3>' + actionsHtml + '<p class="hint">Markdown 与离线 HTML 直接秒出，不花 AI 额度；AI 提炼会按当前讲解风格梳理整段重点。</p>' + statusHtml + '</section>' +
+      '<section class="note-sec"><h3>已存笔记（notes/）</h3>' + listHtml + '</section>' +
+      '</div>';
+  }
+  async function refreshNotesList() {
+    if (!noteState || !/^https?:$/.test(location.protocol) || !S.sample) return;
+    try {
+      const r = await fetch('api/notes', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (noteState && Array.isArray(j.notes)) {
+        noteState.list = j.notes;
+        noteState.listLoaded = true;
+        if (!$('modal').hidden && noteState && !noteState.preview) renderNoteModalBody();
+      }
+    } catch { /* ignore */ }
+  }
+  function openNoteModal() {
+    if (!hasAnyCompletedQA()) return;
+    if (quizCtl) { quizCtl.abort(); quizCtl = null; }
+    if (noteCtl) { noteCtl.abort(); noteCtl = null; }
+    quizState = null;
+    noteState = {
+      scope: hasPageCompletedQA() ? 'page' : 'all',
+      loading: false,
+      format: '',
+      error: '',
+      saved: null,
+      list: [],
+      listLoaded: false,
+      preview: null,
+    };
+    renderNoteModalBody();
+    $('modal').hidden = false;
+    refreshNotesList();
+  }
+  async function exportNote(format) {
+    if (!noteState || noteState.loading) return;
+    if (!/^https?:$/.test(location.protocol) || !S.sample) {
+      noteState.error = '没连上本机服务，连上后才能导出并保存到 notes/。';
+      renderNoteModalBody();
+      return;
+    }
+    if (noteCtl) noteCtl.abort();
+    const ctl = new AbortController();
+    noteCtl = ctl;
+    noteState.loading = true;
+    noteState.format = format;
+    noteState.error = '';
+    noteState.saved = null;
+    renderNoteModalBody();
+    try {
+      const r = await fetch('api/note-export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format, scope: noteState.scope, page: S.page }),
+        signal: ctl.signal,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (ctl.signal.aborted || noteCtl !== ctl || !noteState) return;
+      if (!r.ok || !j.ok) throw new Error(j.message || j.error || '导出失败，再试一次。');
+      noteCtl = null;
+      noteState.loading = false;
+      noteState.saved = j;
+      renderNoteModalBody();
+      refreshNotesList();
+    } catch (err) {
+      if (ctl.signal.aborted || noteCtl !== ctl || !noteState) return;
+      noteCtl = null;
+      noteState.loading = false;
+      noteState.error = (err && err.message) || '导出失败，再试一次。';
+      renderNoteModalBody();
+    }
+  }
+  async function previewSavedNote(file) {
+    if (!noteState || !/^https?:$/.test(location.protocol) || !S.sample) return;
+    try {
+      const r = await fetch('api/note-download?file=' + encodeURIComponent(file) + '&preview=1', { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || typeof j.text !== 'string') throw new Error(j.message || '预览失败');
+      if (noteState) {
+        noteState.preview = { name: j.name || file, text: j.text };
+        renderNoteModalBody();
+      }
+    } catch { toast('打不开这份笔记预览。'); }
+  }
   function renderCrumbs() {
     // 课程的一集：标题前面是课名，点了回到这门课的页
     const c = COURSE();
     $('crumbs').innerHTML = (courseUrl() ? '<a class="crumb-up" href="' + courseUrl() + '" title="这门课的每一集">' + esc(c.name) + '</a><span class="crumb-sep" aria-hidden="true">/</span>' : '') +
       '<button type="button" class="crumb" data-go="" title="回到开头那一页">' + esc(TOPIC.title) + '</button>';
     $('ask-input').placeholder = retellOf(S.page) && !pageQAs(S.page).length ? '用自己的话讲讲' : S.page ? '在这一页接着问' : '想到什么就问';
-    // 复述合集页或摸底卡片页上不显示底部输入框；有过复述，顶栏才有「复述」；当前页有已完成普通问答时显示「考考我」
+    // 复述合集页或摸底卡片页上不显示底部输入框；有过复述，顶栏才有「复述」；当前页有已完成普通问答时显示「考考我」；有问答时显示「存笔记」
     $('ask-form').hidden = S.page === RT || (!!S.intake && !S.page && !S.qas.length);
     $('btn-retells').hidden = S.page !== RT && !retellPages().some((t) => pageQAs(t).length);
     $('btn-retells').classList.toggle('on', S.page === RT);
     $('btn-quiz').hidden = !hasQuizTarget();
+    $('btn-note').hidden = !hasAnyCompletedQA();
     // 顶栏只列这一集笔记里有的段（新做的课只有预习、复习两段）
     const parts = new Set(COURSE() ? S.qas.filter(isLesson).map((q) => q.lesson.part) : []);
     $('parts-nav').hidden = !parts.size;
@@ -2859,6 +3091,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (x.closest('[data-intake-skip]')) { skipIntake(); return; }
     if (x.closest('[data-intake-retry]')) { fetchIntakeRound(); }
   });
+  $('stream').addEventListener('change', (e) => {
+    const stSel = e.target.closest && e.target.closest('[data-intake-style]');
+    if (stSel && S.intake && !S.intake.submitting) setTopicStyle(stSel.value, true);
+  });
   $('stream').addEventListener('input', (e) => {
     const noteEl = e.target.closest && e.target.closest('[data-intake-note]');
     if (noteEl && S.intake) {
@@ -2906,9 +3142,32 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (files.length) { e.preventDefault(); if (!S.pending && !S.uploading) addFiles(files); }
   });
   $('btn-quiz').addEventListener('click', openQuizModal);
+  $('btn-note').addEventListener('click', openNoteModal);
   $('btn-files').addEventListener('click', openFilesModal);
   $('modal-body').addEventListener('click', async (e) => {
     const t = e.target;
+    if (noteState) {
+      const scBtn = t.closest('[data-note-scope]');
+      if (scBtn && !scBtn.disabled && !noteState.loading) {
+        noteState.scope = scBtn.dataset.noteScope === 'all' ? 'all' : 'page';
+        noteState.saved = null;
+        noteState.error = '';
+        renderNoteModalBody();
+        return;
+      }
+      const expBtn = t.closest('[data-note-export]');
+      if (expBtn) { exportNote(expBtn.dataset.noteExport); return; }
+      if (t.closest('#note-ai-cancel')) {
+        if (noteCtl) { noteCtl.abort(); noteCtl = null; }
+        noteState.loading = false;
+        noteState.format = '';
+        renderNoteModalBody();
+        return;
+      }
+      const npv = t.closest('[data-note-preview]');
+      if (npv) { previewSavedNote(npv.dataset.notePreview); return; }
+      if (t.closest('#note-preview-back')) { noteState.preview = null; renderNoteModalBody(); return; }
+    }
     const qOpt = t.closest('[data-quiz-opt]');
     if (qOpt && quizState) {
       const qid = qOpt.dataset.quizQ;
@@ -3008,11 +3267,15 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   window.addEventListener('pagehide', () => {
     if (S.intake && S.intake.ctl) S.intake.ctl.abort();
     if (quizCtl) quizCtl.abort();
+    if (noteCtl) noteCtl.abort();
   });
 
   // ---------- 命令行 AI 后端切换 ----------
   let epSelected = 'claude';
   let epDepthDraft = '';
+  let epStyleDraft = '';
+  let epStyleNoteDraft = '';
+  let epThemeDraft = '';
   const epDraft = {};
   function renderEngineBtn() {
     const eng = S.engine || FALLBACK_SETTINGS;
@@ -3021,7 +3284,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const cfg = (eng.backends && eng.backends[b]) || {};
     const m = cfg.model ? cfg.model : (b === 'codex' ? '默认' : meta.defaultModel);
     const d = topicDepth();
-    $('btn-engine').textContent = meta.label + (m ? ' · ' + m : '') + (d !== 'standard' ? ' · ' + DEPTHS[d] : '');
+    const st = topicStyle();
+    $('btn-engine').textContent = meta.label + (m ? ' · ' + m : '') + (d !== 'standard' ? ' · ' + DEPTHS[d] : '') + (st !== 'direct' ? ' · ' + STYLES[st].label : '');
   }
   function fillEngineForm(b) {
     epSelected = b;
@@ -3057,6 +3321,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     const curDepth = epDepthDraft || topicDepth();
     $('ep-depth').querySelectorAll('[data-depth]').forEach((el) => el.classList.toggle('on', el.dataset.depth === curDepth));
+    $('ep-style').value = epStyleDraft || topicStyle();
+    $('ep-style-note').value = epStyleNoteDraft != null ? epStyleNoteDraft : topicStyleNote();
+    $('ep-theme').value = epThemeDraft || normalizeTheme((S.engine && S.engine.theme) || 'auto');
     const ov = eng.overrides || {};
     $('ep-ovr').hidden = !(ov.backend || ov.model || ov.effort);
     $('ep-err').hidden = true;
@@ -3069,6 +3336,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (epSelected === 'agy') { d.useAswap = $('ep-aswap').checked; d.account = $('ep-account').value.trim(); d.allowWrite = $('ep-write').checked; }
     if (epSelected === 'codex') d.sandbox = $('ep-sandbox').value;
     epDraft[epSelected] = d;
+    epStyleDraft = $('ep-style').value;
+    epStyleNoteDraft = $('ep-style-note').value;
+    epThemeDraft = normalizeTheme($('ep-theme').value);
   }
   function positionEnginePop() {
     const pop = $('epop');
@@ -3082,13 +3352,24 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function openEnginePop() {
     for (const k of Object.keys(epDraft)) delete epDraft[k];
     epDepthDraft = topicDepth();
+    epStyleDraft = topicStyle();
+    epStyleNoteDraft = topicStyleNote();
+    epThemeDraft = normalizeTheme((S.engine && S.engine.theme) || 'auto');
     fillEngineForm((S.engine && S.engine.backend) || 'claude');
     $('epop').hidden = false;
     positionEnginePop();
   }
-  function closeEnginePop() { $('epop').hidden = true; }
+  function closeEnginePop() {
+    if ($('epop').hidden) return;
+    $('epop').hidden = true;
+    applyTheme((S.engine && S.engine.theme) || 'auto');
+  }
   $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
   $('epop').addEventListener('click', (e) => { e.stopPropagation(); });
+  $('ep-theme').addEventListener('change', () => {
+    epThemeDraft = normalizeTheme($('ep-theme').value);
+    applyTheme(epThemeDraft);
+  });
   $('ep-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eb]');
     if (!b || b.dataset.eb === epSelected) return;
@@ -3114,17 +3395,23 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     saveEngineDraft();
     const cfg = epDraft[epSelected];
     const nextDepth = DEPTHS[epDepthDraft] ? epDepthDraft : topicDepth();
+    const nextStyle = STYLES[epStyleDraft] ? epStyleDraft : topicStyle();
+    const nextStyleNote = String(epStyleNoteDraft || '').replace(/[\r\n\0]+/g, ' ').trim();
+    const nextTheme = epThemeDraft || normalizeTheme($('ep-theme').value);
     $('ep-save').disabled = true;
     $('ep-err').hidden = true;
     try {
       const [sr, dr] = await Promise.all([
-        fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, backends: { [epSelected]: cfg } }) }),
-        fetch('api/depth', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ depth: nextDepth }) }),
+        fetch('api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, theme: nextTheme, backends: { [epSelected]: cfg } }) }),
+        fetch('api/prefs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ depth: nextDepth, style: nextStyle, styleNote: nextStyleNote }) }),
       ]);
       const [sj, dj] = await Promise.all([sr.json().catch(() => ({})), dr.json().catch(() => ({}))]);
       if (!sr.ok || !sj.settings) throw new Error(sj.message || sj.error || '保存失败');
-      if (!dr.ok || !dj.ok) throw new Error(dj.message || dj.error || '保存讲解深度失败');
+      if (!dr.ok || !dj.ok) throw new Error(dj.message || dj.error || '保存偏好失败');
       S.engine = sj.settings;
+      TOPIC.style = dj.style || nextStyle;
+      if (dj.styleNote) TOPIC.styleNote = dj.styleNote; else delete TOPIC.styleNote;
+      applyTheme(S.engine.theme);
       await setTopicDepth(dj.depth || nextDepth, false);
       closeEnginePop();
     } catch (err) {
@@ -3156,7 +3443,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (svc) {
       if (svc.settings) {
         if (svc.settings.backends) S.backends = svc.settings.backends;
-        if (svc.settings.settings) S.engine = svc.settings.settings;
+        if (svc.settings.settings) {
+          S.engine = svc.settings.settings;
+          applyTheme(S.engine.theme);
+        }
         renderEngineBtn();
       }
       let first = true;

@@ -739,6 +739,23 @@ const runner = `<script>
           if (!deepTab.classList.contains('on')) out.push({ where: '后端切换', kind: '点击「深入」后未高亮', detail: '' });
         }
       }
+      const epStyle = document.getElementById('ep-style');
+      const epStyleNote = document.getElementById('ep-style-note');
+      const epTheme = document.getElementById('ep-theme');
+      if (!epStyle || !epStyleNote || !epTheme) {
+        out.push({ where: '风格与主题', kind: '浮层里缺少风格或主题控件', detail: '' });
+      } else {
+        epTheme.value = 'paper';
+        epTheme.dispatchEvent(new Event('change', { bubbles: true }));
+        const paperBg = getComputedStyle(document.body).backgroundColor;
+        if (document.documentElement.dataset.theme !== 'paper') out.push({ where: '风格与主题', kind: '切换主题到护眼暖纸未更新 data-theme', detail: document.documentElement.dataset.theme || '' });
+        epTheme.value = 'night';
+        epTheme.dispatchEvent(new Event('change', { bubbles: true }));
+        const nightBg = getComputedStyle(document.body).backgroundColor;
+        if (document.documentElement.dataset.theme !== 'night' || paperBg === nightBg) out.push({ where: '风格与主题', kind: '切换深色主题未改变页面配色', detail: paperBg + ' -> ' + nightBg });
+        epTheme.value = 'auto';
+        epTheme.dispatchEvent(new Event('change', { bubbles: true }));
+      }
       const outside = document.getElementById('main') || document.body;
       outside.click();
       if (!pop.hidden) out.push({ where: '后端切换', kind: '点浮层外部没关上后端切换浮层', detail: '' });
@@ -809,6 +826,34 @@ const runner = `<script>
       const qCancel = document.getElementById('quiz-cancel');
       if (qCancel) qCancel.click();
       if (!modal.hidden) out.push({ where: '考考我', kind: '点取消没关上小测弹窗', detail: '' });
+      // 顶栏「存笔记」按钮与弹窗检查
+      const noteBtn = document.getElementById('btn-note');
+      if (!noteBtn || noteBtn.hidden || noteBtn.offsetParent === null) {
+        out.push({ where: '存笔记', kind: '有问答的页顶栏没显示「存笔记」', detail: '' });
+      } else {
+        const nbr = noteBtn.getBoundingClientRect();
+        if (nbr.right > innerWidth + 1 || nbr.left < -1) out.push({ where: '存笔记', kind: '「存笔记」按钮超出了窗口', detail: Math.round(nbr.left) + ',' + Math.round(nbr.right) + '/' + innerWidth });
+        noteBtn.click();
+        if (modal.hidden) { out.push({ where: '存笔记', kind: '点「存笔记」没打开弹窗', detail: '' }); }
+        else {
+          for (const id of ['note-exp-md', 'note-exp-html', 'note-exp-ai']) {
+            if (!document.getElementById(id)) out.push({ where: '存笔记', kind: '弹窗缺少按钮 ' + id, detail: '' });
+          }
+          const scopeAll = modal.querySelector('[data-note-scope="all"]');
+          if (!scopeAll) out.push({ where: '存笔记', kind: '弹窗缺少导出范围切换', detail: '' });
+          else {
+            scopeAll.click();
+            if (!modal.querySelector('[data-note-scope="all"].on')) out.push({ where: '存笔记', kind: '切换导出范围到整个项目没高亮', detail: '' });
+          }
+          const nmbr = mb.getBoundingClientRect();
+          if (nmbr.left < -1 || nmbr.right > innerWidth + 1 || nmbr.top < -1 || nmbr.bottom > innerHeight + 1) {
+            out.push({ where: '存笔记', kind: '存笔记弹窗超出了窗口', detail: Math.round(nmbr.width) + 'x' + Math.round(nmbr.height) });
+          }
+          if (mbody.scrollWidth > mbody.clientWidth + 2) out.push({ where: '存笔记', kind: '存笔记弹窗横向溢出', detail: mbody.scrollWidth + '>' + mbody.clientWidth });
+          document.getElementById('modal-close').click();
+          if (!modal.hidden) out.push({ where: '存笔记', kind: '点关闭没关上存笔记弹窗', detail: '' });
+        }
+      }
     },
     () => {
       // 开题摸底卡片 DOM 样式与交互冒烟检验（第 1 轮：单选、多选、文本与 3 个操作按钮）
@@ -829,6 +874,7 @@ const runner = `<script>
       const card = document.getElementById('intake-card');
       if (!card) { out.push({ where: '摸底卡片', kind: '没画出摸底卡片', detail: '' }); return; }
       if (!document.getElementById('btn-quiz').hidden) out.push({ where: '摸底卡片', kind: '空页摸底时顶栏不该显示「考考我」', detail: '' });
+      if (!document.getElementById('btn-note').hidden) out.push({ where: '摸底卡片', kind: '空页摸底时顶栏不该显示「存笔记」', detail: '' });
       if (!document.getElementById('ask-form').hidden) out.push({ where: '摸底卡片', kind: '显示摸底卡片时底部输入框没隐藏', detail: '' });
       const box = document.getElementById('stream-scroll');
       if (box.scrollWidth > box.clientWidth + 2) out.push({ where: '摸底卡片', kind: '摸底卡片横向溢出', detail: box.scrollWidth + '>' + box.clientWidth });
@@ -850,6 +896,15 @@ const runner = `<script>
         dDeep.click();
         if (!dDeep.classList.contains('on') || !document.getElementById('btn-engine').textContent.includes('深入')) {
           out.push({ where: '摸底卡片', kind: '摸底卡片切换深度后未同步右上角胶囊', detail: document.getElementById('btn-engine').textContent });
+        }
+      }
+      const stSel = card.querySelector('[data-intake-style]');
+      if (!stSel) out.push({ where: '摸底卡片', kind: '摸底卡片缺少讲解风格选择', detail: '' });
+      else {
+        stSel.value = 'feynman';
+        stSel.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!document.getElementById('btn-engine').textContent.includes('费曼落地拆解')) {
+          out.push({ where: '摸底卡片', kind: '摸底卡片切换风格后未同步右上角胶囊', detail: document.getElementById('btn-engine').textContent });
         }
       }
       for (const bid of ['intake-start', 'intake-more', 'intake-skip']) {

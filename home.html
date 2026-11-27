@@ -36,7 +36,7 @@
   --r: 10px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]), :root[data-theme="auto"] {
     --paper: #0F141A; --sheet: #161C24; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #27303B;
     --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #222A4D;
     --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
@@ -45,6 +45,33 @@
     --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
   }
+}
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --paper: #F5F0E6; --sheet: #FFFDF8; --ink: #2B2620; --ink-2: #5A5146; --ink-3: #8C8275; --rule: #E3DBCE;
+  --accent: #8C4A27; --accent-ink: #FFFFFF; --accent-soft: #F3E5D8;
+  --marker: #F7D874; --marker-ink: #352700; --sel: rgba(140, 74, 39, .18);
+  --ok: #2E6F4E; --ok-soft: #E0EFE6; --code-bg: #ECE5D8;
+  --r-contains: #8C4A27; --r-isa: #6B4FBB; --r-needs: #0F7B8A; --r-causes: #B4590A; --r-contrast: #B3261E; --r-extends: #2E6F4E; --r-example: #8C8275;
+  --shadow: 0 1px 2px rgba(43, 38, 32, .05), 0 8px 28px rgba(43, 38, 32, .07);
+}
+:root[data-theme="ink"] {
+  color-scheme: light;
+  --paper: #F7F7F7; --sheet: #FFFFFF; --ink: #111111; --ink-2: #444444; --ink-3: #767676; --rule: #DCDCDC;
+  --accent: #111111; --accent-ink: #FFFFFF; --accent-soft: #EAEAEA;
+  --marker: #FFE47A; --marker-ink: #2B2200; --sel: rgba(17, 17, 17, .14);
+  --ok: #1F6E43; --ok-soft: #E3F2E9; --code-bg: #EFEFEF;
+  --r-contains: #111111; --r-isa: #555555; --r-needs: #2D6A73; --r-causes: #9A4B08; --r-contrast: #A62119; --r-extends: #1F6E43; --r-example: #767676;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06);
+}
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --paper: #0F141A; --sheet: #161C24; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #27303B;
+  --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #222A4D;
+  --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
+  --ok: #5BC693; --ok-soft: #163126; --code-bg: #1C242E;
+  --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
 }
 html, body { margin: 0; min-height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -81,6 +108,10 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
 .mode-btn:hover { color: var(--ink); }
 .mode-btn.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .mode-btn:disabled { opacity: .5; cursor: default; }
+.mode-sel { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); font-size: 12.5px; color: var(--ink-3); max-width: 100%; }
+.mode-sel select { border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; padding: 3px 0; cursor: pointer; }
+.mode-sel select:focus { outline: none; }
+.mode-sel select:disabled { opacity: .5; cursor: default; }
 .status { margin: 10px 4px 0; color: var(--ink-3); font-size: 13px; }
 /* 学过的项目：一张一张的卡片，最近问过的在前 */
 .list-h { margin: 52px 4px 12px; color: var(--ink-3); font-size: 13px; font-weight: 500; }
@@ -142,6 +173,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
 .epop-save { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 5px 14px; font-size: 12.5px; cursor: pointer; }
 .epop-save:disabled { opacity: .5; cursor: default; }
 </style>
+<script>try{var t=localStorage.getItem('vl:theme');if(t==='paper'||t==='ink'||t==='night')document.documentElement.dataset.theme=t;}catch{}</script>
 
 <main class="home" id="home">
   <div class="home-bar"><button type="button" class="epill" id="btn-engine" title="切换命令行 AI 后端">Claude Code · opus</button></div>
@@ -167,6 +199,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       <button type="button" class="mode-btn on" data-depth="standard" aria-pressed="true">适中</button>
       <button type="button" class="mode-btn" data-depth="deep" aria-pressed="false">深入</button>
     </div>
+    <label class="mode-sel" for="home-style"><span>风格</span><select id="home-style" aria-label="讲解风格"><option value="direct">直白讲解</option><option value="3b1b">3Blue1Brown 直觉</option><option value="feynman">费曼落地拆解</option><option value="socratic">苏格拉底引导</option><option value="textbook">硬核教科书</option><option value="engineering">工程实战</option></select></label>
   </div>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
@@ -185,6 +218,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   <div id="ep-codex" hidden>
     <div class="epop-row"><label for="ep-sandbox">权限模式</label><select id="ep-sandbox"><option value="read-only">只读（默认）</option><option value="workspace-write">允许写入并联网</option></select></div>
   </div>
+  <div class="epop-row"><label for="ep-theme">页面主题</label><select id="ep-theme"><option value="auto">跟随系统</option><option value="paper">护眼暖纸</option><option value="ink">极简黑白</option><option value="night">深色护眼</option></select></div>
   <p class="epop-hint" id="ep-ovr" hidden>部分选项正由启动环境变量固定，保存后将在未固定时生效。</p>
   <p class="epop-err" id="ep-err" hidden></p>
   <div class="epop-foot"><button type="submit" class="epop-save" id="ep-save">保存</button></div>
@@ -439,6 +473,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     $('go').disabled = v;
     $('btn-attach').disabled = v;
     $('home-modes').querySelectorAll('[data-mode], [data-depth]').forEach((b) => { b.disabled = v; });
+    $('home-style').disabled = v;
   }
   async function start() {
     const rawText = q.value.trim();
@@ -453,7 +488,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       const r = await fetch('/api/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: text, depth: startDepth, ...((files.length || useIntake) ? { deferPrepare: true } : {}) }),
+        body: JSON.stringify({ q: text, depth: startDepth, style: $('home-style').value, ...((files.length || useIntake) ? { deferPrepare: true } : {}) }),
       });
       const j = await r.json();
       if (!r.ok || !j.slug) throw new Error(j.error || 'new');
@@ -516,13 +551,25 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     agy: { id: 'agy', label: 'Antigravity', cli: 'agy', defaultModel: 'gemini-4-neon-high', defaultEffort: 'high', models: ['gemini-4-neon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high'], efforts: ['low', 'medium', 'high'] },
     codex: { id: 'codex', label: 'Codex', cli: 'codex', defaultModel: '', defaultEffort: 'high', models: ['', 'gpt-6.1-sol', 'gpt-6.2-sol'], efforts: ['low', 'medium', 'high', 'xhigh'] },
   };
+  const VALID_THEMES = ['auto', 'paper', 'ink', 'night'];
+  const normalizeTheme = (v) => (VALID_THEMES.includes(v) ? v : 'auto');
+  function applyTheme(t, persistLocal = true) {
+    const nt = normalizeTheme(t);
+    if (nt === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = nt;
+    if (persistLocal) { try { localStorage.setItem('vl:theme', nt); } catch {} }
+  }
   let engineBackends = data.backends || FALLBACK_BACKENDS;
-  let engineSettings = data.settings || { backend: 'claude', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };
+  let engineSettings = data.settings || { backend: 'claude', theme: 'auto', backends: { claude: { model: 'opus', effort: 'high' }, agy: { model: 'gemini-4-neon-high', effort: 'high', useAswap: true, account: '', allowWrite: false }, codex: { model: '', effort: 'high', sandbox: 'read-only' } }, overrides: {} };
   let epSelected = engineSettings.backend || 'claude';
+  let epThemeDraft = '';
   const epDraft = {};
   function syncEngine(d) {
     if (d && d.backends) engineBackends = d.backends;
-    if (d && d.settings) engineSettings = d.settings;
+    if (d && d.settings) {
+      engineSettings = d.settings;
+      if ($('epop').hidden) applyTheme(engineSettings.theme);
+    }
   }
   function renderEngineBtn() {
     const b = engineSettings.backend || 'claude';
@@ -563,6 +610,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     }
     const ov = engineSettings.overrides || {};
     $('ep-ovr').hidden = !(ov.backend || ov.model || ov.effort);
+    $('ep-theme').value = epThemeDraft || normalizeTheme(engineSettings.theme);
     $('ep-err').hidden = true;
     $('ep-err').textContent = '';
     positionEnginePop();
@@ -585,13 +633,22 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   }
   function openEnginePop() {
     for (const k of Object.keys(epDraft)) delete epDraft[k];
+    epThemeDraft = normalizeTheme(engineSettings.theme);
     fillEngineForm(engineSettings.backend || 'claude');
     $('epop').hidden = false;
     positionEnginePop();
   }
-  function closeEnginePop() { $('epop').hidden = true; }
+  function closeEnginePop() {
+    if ($('epop').hidden) return;
+    $('epop').hidden = true;
+    applyTheme(engineSettings.theme);
+  }
   $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
   $('epop').addEventListener('click', (e) => { e.stopPropagation(); });
+  $('ep-theme').addEventListener('change', () => {
+    epThemeDraft = normalizeTheme($('ep-theme').value);
+    applyTheme(epThemeDraft);
+  });
   $('ep-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eb]');
     if (!b || b.dataset.eb === epSelected) return;
@@ -610,14 +667,16 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     if (location.protocol === 'file:') { $('ep-err').textContent = '没连上本机服务，现在不能修改设置。'; $('ep-err').hidden = false; return; }
     saveTabDraft();
     const cfg = epDraft[epSelected];
+    const nextTheme = epThemeDraft || normalizeTheme($('ep-theme').value);
     $('ep-save').disabled = true;
     $('ep-err').hidden = true;
     try {
-      const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, backends: { [epSelected]: cfg } }) });
+      const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backend: epSelected, theme: nextTheme, backends: { [epSelected]: cfg } }) });
       const j = await r.json();
       if (!r.ok || !j.settings) throw new Error(j.message || j.error || '保存失败');
       engineSettings = j.settings;
       data.settings = j.settings;
+      applyTheme(engineSettings.theme);
       renderEngineBtn();
       closeEnginePop();
     } catch (err) {
@@ -627,6 +686,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   document.addEventListener('click', (e) => { if (!$('epop').hidden && !e.target.closest('#epop, #btn-engine')) closeEnginePop(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEnginePop(); });
+  if (data.settings && data.settings.theme) applyTheme(data.settings.theme);
   renderEngineBtn();
 })();
 </script>
