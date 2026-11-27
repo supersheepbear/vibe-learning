@@ -38,6 +38,8 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const col = (name) => { try { return fs.readdirSync(path.join(dir, 'data', name)).filter((n) => n.endsWith('.json')).map((n) => readJson(path.join(dir, 'data', name, n))).filter(Boolean); } catch { return []; } };
 const fixture = {
   id: 'zz-check', at: '9999-01-01T00:00:00Z', q: '（排版检查用的样例：11 种图）',
+  backend: 'claude', model: 'opus',
+  attachments: ['files/样例.md'],
   marks: [{ start: 0, end: 5, text: '一句话回答' }],
   qmarks: [{ start: 1, end: 5, text: '排版检查' }],
   blocks: [
@@ -539,6 +541,25 @@ const runner = `<script>
     },
     () => {
       // 复述：复述过的白框，右上角的图标一直显示；没复述过的，鼠标不在上面时不显示。图标里没有字，提示是「复述」
+      // 模型角标、附件标签、一键重答按钮、附件按钮
+      const attBtn = document.getElementById('btn-attach');
+      if (!attBtn || attBtn.offsetParent === null) out.push({ where: '附件', kind: '输入框没有附件按钮', detail: '' });
+      else if (attBtn.getBoundingClientRect().right > innerWidth + 1) out.push({ where: '附件', kind: '附件按钮超出了窗口', detail: '' });
+      const badge = sample().querySelector('.a-meta');
+      if (!badge || badge.textContent !== 'Claude · opus') out.push({ where: '模型角标', kind: '回答角落没有显示正确的模型角标', detail: badge ? badge.textContent : '' });
+      const qAtt = document.querySelector('#main .qa[data-qa="zz-check"] .q-atts .q-att');
+      if (!qAtt || qAtt.textContent !== '样例.md') out.push({ where: '附件', kind: '问题下方没有显示附件标签', detail: qAtt ? qAtt.textContent : '' });
+      const rty = sample().querySelector('.retry[data-retry="zz-check"]');
+      if (!rty) out.push({ where: '重答', kind: '白框右上角没有重答图标', detail: '' });
+      else {
+        if (/\\S/.test(rty.textContent)) out.push({ where: '重答', kind: '重答图标里有字，会混进回答的文字', detail: rty.textContent });
+        if (rty.dataset.tip !== '用当前模型重答') out.push({ where: '重答', kind: '重答图标的提示不对', detail: rty.dataset.tip || '' });
+        rty.click();
+        if (!rty.classList.contains('arm') || rty.dataset.tip !== '再点一次用当前模型重答') out.push({ where: '重答', kind: '点第一下没进入确认状态', detail: rty.dataset.tip || '' });
+        document.getElementById('main').click();
+        if (rty.classList.contains('arm')) out.push({ where: '重答', kind: '点到别处确认状态没恢复', detail: '' });
+      }
+      if (course() && document.querySelector('#main .qa.lesson .retry')) out.push({ where: '重答', kind: '课程笔记上不该有重答图标', detail: '' });
       const ic = sample().querySelector('.rt[data-retell="zz-check"]');
       if (!ic) { out.push({ where: '复述', kind: '白框右上角没有复述图标', detail: '' }); return; }
       if (/\S/.test(ic.textContent)) out.push({ where: '复述', kind: '复述图标里有字，会混进回答的文字', detail: ic.textContent });
@@ -557,6 +578,8 @@ const runner = `<script>
       if (!document.querySelector('#main .qa[data-qa="zz-r1"]') || !document.querySelector('#main .qa[data-qa="zz-r2"]')) out.push({ where: '复述页', kind: '复述页里的问答没显示', detail: '' });
       if (document.querySelector('#main .qa[data-qa="zz-check"]')) out.push({ where: '复述页', kind: '复述页里还看得到原来的回答', detail: '' });
       if (document.querySelector('#main .rt')) out.push({ where: '复述页', kind: '复述页里的回答也有复述图标', detail: '' });
+      if (document.querySelector('#main .qa[data-qa="zz-r1"] .a-meta')) out.push({ where: '模型角标', kind: '没有写模型的旧问答不该硬显示角标', detail: '' });
+      if (!document.querySelector('#main .qa[data-qa="zz-r1"] .retry.retry-solo')) out.push({ where: '重答', kind: '复述页的回答缺少重答图标', detail: '' });
       const keeps = document.querySelectorAll('#main .qa[data-qa="zz-r1"] .keep');
       if (keeps.length !== 2) out.push({ where: '复述页', kind: '复述页里每张自己画的图都要能收进思维模型', detail: '有 ' + keeps.length + ' 个' });
       if (!document.querySelector('#main .keep.on[data-i="2"]') || document.querySelector('#main .keep.on[data-i="1"]')) out.push({ where: '复述页', kind: '收进思维模型的图没标对', detail: '' });
@@ -713,6 +736,28 @@ const runner = `<script>
       if (pop.hidden) out.push({ where: '后端切换', kind: '重新打开后端切换浮层失败', detail: '' });
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       if (!pop.hidden) out.push({ where: '后端切换', kind: '按 Esc 没关上后端切换浮层', detail: '' });
+      // 顶栏「资料」按钮与弹窗检查
+      const filesBtn = document.getElementById('btn-files');
+      const mapBtn = document.getElementById('btn-map');
+      if (!filesBtn || filesBtn.offsetParent === null) { out.push({ where: '资料', kind: '顶栏没有「资料」按钮', detail: '' }); return; }
+      if (mapBtn && filesBtn.getBoundingClientRect().left > mapBtn.getBoundingClientRect().left && Math.abs(filesBtn.getBoundingClientRect().top - mapBtn.getBoundingClientRect().top) < 10) {
+        out.push({ where: '资料', kind: '「资料」按钮不在「地图」左边', detail: '' });
+      }
+      filesBtn.click();
+      const modal = document.getElementById('modal');
+      if (!modal || modal.hidden) { out.push({ where: '资料', kind: '点「资料」按钮没打开弹窗', detail: '' }); return; }
+      if (!document.getElementById('modal-files-sec') || !document.getElementById('modal-sources-sec')) {
+        out.push({ where: '资料', kind: '资料弹窗缺少项目文件或本机路径分区', detail: '' });
+      }
+      const mb = document.querySelector('#modal .modal-box');
+      const mbr = mb.getBoundingClientRect();
+      if (mbr.left < -1 || mbr.right > innerWidth + 1 || mbr.top < -1 || mbr.bottom > innerHeight + 1) {
+        out.push({ where: '资料', kind: '资料弹窗超出了窗口', detail: Math.round(mbr.width) + 'x' + Math.round(mbr.height) });
+      }
+      const mbody = document.getElementById('modal-body');
+      if (mbody.scrollWidth > mbody.clientWidth + 2) out.push({ where: '资料', kind: '资料弹窗内容横向溢出', detail: mbody.scrollWidth + '>' + mbody.clientWidth });
+      document.getElementById('modal-close').click();
+      if (!modal.hidden) out.push({ where: '资料', kind: '点关闭没关上资料弹窗', detail: '' });
     },
   ];
   let i = 0;

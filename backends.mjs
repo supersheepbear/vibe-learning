@@ -262,6 +262,7 @@ export function buildInvocation({
   cwd,
   tools = 'learn',
   sourceDirs = [],
+  images = [],
   systemPrompt = '',
   narrowPrompt = '',
   env = process.env,
@@ -271,6 +272,7 @@ export function buildInvocation({
   const backend = norm.backend;
   const cfg = norm.backends[backend];
   const dirs = Array.isArray(sourceDirs) ? sourceDirs : [];
+  const imgPaths = Array.isArray(images) ? images.filter((p) => typeof p === 'string' && p.length > 0) : [];
   const t = CLAUDE_TOOLS[tools];
   const wide = Boolean(t && norm.readAnywhere === true);
   const sysText = systemPrompt + (t && !wide ? narrowPrompt : '');
@@ -348,6 +350,7 @@ export function buildInvocation({
     ...(cfg.effort ? ['-c', `model_reasoning_effort="${cfg.effort}"`] : []),
     ...sandbox,
     ...dirs.flatMap((d) => ['--add-dir', d]),
+    ...imgPaths.flatMap((p) => ['-i', p]),
     '-',
   ];
   return {
@@ -579,6 +582,7 @@ export function startAgent({
   tools = 'learn',
   settings = {},
   sourceDirs = [],
+  images = [],
   systemPrompt = '',
   narrowPrompt = '',
   env = process.env,
@@ -586,7 +590,7 @@ export function startAgent({
   onDelta = () => {},
   onStatus = () => {},
 }) {
-  const inv = buildInvocation({ settings, prompt, cwd, tools, sourceDirs, systemPrompt, narrowPrompt, env, findBin });
+  const inv = buildInvocation({ settings, prompt, cwd, tools, sourceDirs, images, systemPrompt, narrowPrompt, env, findBin });
 
   if (inv.stdin === null) {
     const tooLarge = inv.args.some((a) => Buffer.byteLength(String(a), 'utf8') > MAX_AGY_PROMPT_BYTES);

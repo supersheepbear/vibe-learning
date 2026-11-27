@@ -56,14 +56,25 @@ button, textarea { font: inherit; color: inherit; }
 .home.has-list { padding-top: calc(9vh / var(--z)); }
 h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); letter-spacing: .02em; }
 /* 输入框：和学习页底下的一样，一个圆角的整体，右下角一个圆按钮 */
-.ask-row { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--rule); border-radius: 18px; background: var(--sheet); padding: 8px 8px 8px 18px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+.ask-row { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--rule); border-radius: 18px; background: var(--sheet); padding: 8px 8px 8px 14px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s, background .15s; }
 .ask-row:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow); }
+.ask-row.drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--sheet)); }
+.ask-line { display: flex; gap: 8px; align-items: flex-end; width: 100%; }
+.att-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 2px; border: 0; border-radius: 50%; padding: 0; background: none; color: var(--ink-3); cursor: pointer; transition: color .15s, background .15s; }
+.att-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.att-btn:disabled { opacity: .4; cursor: default; }
+.att-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 4px 0 0; }
+.att-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); font-size: 12.5px; color: var(--ink-2); }
+.att-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.att-chip button { border: 0; background: none; padding: 0 2px; color: var(--ink-3); cursor: pointer; font-size: 14px; line-height: 1; }
+.att-chip button:hover { color: var(--r-contrast); }
 #q { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 0; line-height: 1.55; font-size: 17px; max-height: 200px; }
 #q:focus { outline: none; }
 .send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; padding: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: background .15s, transform .1s; }
 .send:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 .send:active { transform: scale(.94); }
 #q:placeholder-shown ~ .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
+#new.has-att #go:not(:disabled) { background: var(--accent); color: var(--accent-ink); cursor: pointer; }
 .status { margin: 10px 4px 0; color: var(--ink-3); font-size: 13px; }
 /* 学过的项目：一张一张的卡片，最近问过的在前 */
 .list-h { margin: 52px 4px 12px; color: var(--ink-3); font-size: 13px; font-weight: 500; }
@@ -131,9 +142,14 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   <header class="course-head" id="course-head" hidden></header>
   <h1 id="home-title">Vibe Learning</h1>
   <form class="ask-row" id="new">
-    <label for="q" hidden>想学什么</label>
-    <textarea id="q" rows="1" placeholder="想学什么？" autofocus></textarea>
-    <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="att-chips" id="att-chips" hidden></div>
+    <div class="ask-line">
+      <input type="file" id="att-input" multiple hidden>
+      <button type="button" class="att-btn" id="btn-attach" title="添加附件（支持拖拽或粘贴截图）" aria-label="添加附件"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <label for="q" hidden>想学什么</label>
+      <textarea id="q" rows="1" placeholder="想学什么？" autofocus></textarea>
+      <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
   </form>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
@@ -321,23 +337,102 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   const say = (msg) => { $('status').textContent = msg; $('status').hidden = !msg; };
 
+  // 附件队列：选文件、拖拽或粘贴截图
+  const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+  let pendingFiles = [];
+  function renderAttChips() {
+    const box = $('att-chips');
+    box.hidden = !pendingFiles.length;
+    $('new').classList.toggle('has-att', pendingFiles.length > 0);
+    box.innerHTML = pendingFiles.map((f, i) => '<span class="att-chip" title="' + esc(f.name) + '"><span>' + esc(f.name) + '</span><button type="button" data-rm-att="' + i + '" aria-label="移除 ' + esc(f.name) + '">×</button></span>').join('');
+  }
+  function addFiles(list) {
+    const arr = Array.from(list || []);
+    if (!arr.length) return;
+    let err = '';
+    for (const f of arr) {
+      if (pendingFiles.length >= 8) { err = '一次最多附带 8 个文件。'; break; }
+      if (f.size === 0) { err = '不能上传空文件：' + f.name; continue; }
+      if (f.size > MAX_UPLOAD_BYTES) { err = '文件「' + f.name + '」超过 15 MB 上限。'; continue; }
+      pendingFiles.push(f);
+    }
+    renderAttChips();
+    if (err) say(err); else say('');
+  }
+  $('btn-attach').addEventListener('click', () => { if (!busy) $('att-input').click(); });
+  $('att-input').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+  $('att-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm-att]');
+    if (!b || busy) return;
+    pendingFiles.splice(+b.dataset.rmAtt, 1);
+    renderAttChips();
+  });
+  $('new').addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); $('new').classList.add('drag'); } });
+  $('new').addEventListener('dragleave', (e) => { if (!$('new').contains(e.relatedTarget)) $('new').classList.remove('drag'); });
+  $('new').addEventListener('drop', (e) => {
+    $('new').classList.remove('drag');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); if (!busy) addFiles(e.dataTransfer.files); }
+  });
+  q.addEventListener('paste', (e) => {
+    const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+    const files = [];
+    for (const it of items) {
+      if (it.kind !== 'file') continue;
+      const f = it.getAsFile();
+      if (!f) continue;
+      if (!f.name || f.name === 'image.png') {
+        const ext = (f.type && f.type.split('/')[1]) ? '.' + f.type.split('/')[1].replace(/[^a-z0-9]/gi, '') : '.png';
+        files.push(new File([f], 'screenshot-' + Date.now() + ext, { type: f.type || 'image/png' }));
+      } else files.push(f);
+    }
+    if (files.length) { e.preventDefault(); if (!busy) addFiles(files); }
+  });
+
   // 写了一句话：开一个新项目，跳进去，让它回答这句话
   let busy = false;
   async function start() {
-    const text = q.value.trim();
+    const rawText = q.value.trim();
+    const text = rawText || (pendingFiles.length ? '请结合附带的文件讲解一下' : '');
     if (!text || busy) return;
     busy = true;
     $('go').disabled = true;
+    $('btn-attach').disabled = true;
     say('');
     try {
-      const r = await fetch('/api/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: text }) });
+      const files = pendingFiles.slice();
+      const r = await fetch('/api/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: text, ...(files.length ? { deferPrepare: true } : {}) }),
+      });
       const j = await r.json();
       if (!r.ok || !j.slug) throw new Error(j.error || 'new');
+      if (files.length) {
+        const uploaded = [];
+        for (let i = 0; i < files.length; i++) {
+          say('正在上传附件（' + (i + 1) + '/' + files.length + '）…');
+          const up = await fetch('/' + encodeURIComponent(j.slug) + '/api/upload?name=' + encodeURIComponent(files[i].name), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: files[i],
+          });
+          const uj = await up.json().catch(() => ({}));
+          if (!up.ok || !uj.ok) throw new Error(uj.error || 'upload');
+          uploaded.push(uj);
+        }
+        await fetch('/' + encodeURIComponent(j.slug) + '/api/prepare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q: text, attachments: uploaded.map((u) => u.path) }),
+        });
+        try { sessionStorage.setItem('vl:init-att:' + j.slug, JSON.stringify(uploaded)); } catch {}
+      }
       location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(text);
-    } catch {
-      say(location.protocol === 'file:' ? '没连上本机服务。' : '没开成，再试一次。');
+    } catch (err) {
+      say(location.protocol === 'file:' ? '没连上本机服务。' : err && err.message === 'too_large' ? '有文件超过 15 MB 上限。' : '没开成，再试一次。');
       busy = false;
       $('go').disabled = false;
+      $('btn-attach').disabled = false;
     }
   }
 
@@ -347,7 +442,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     try {
       const r = await fetch('/api/home', { cache: 'no-store' });
       const j = await r.json();
-      if (j.page !== data.page && !q.value.trim() && !busy) { location.reload(); return; }
+      if (j.page !== data.page && !q.value.trim() && !pendingFiles.length && !busy) { location.reload(); return; }
       data = Object.assign(j, data.course ? { course: data.course } : {});
       render();
       if (!data.course) renderModels();

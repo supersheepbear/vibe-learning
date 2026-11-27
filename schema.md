@@ -9,11 +9,12 @@
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
-| `<slug>/files/` | 页面上的 AI 写 | 学习者让它存下的资料（Markdown） |
+| `<slug>/files/` | 学习者或页面上的 AI 写 | 学习者上传的附件（PDF/Word/Excel 会自动抽出 `.extracted.txt` 纯文本副本），以及学习者让 AI 存下的资料（Markdown） |
 | `<slug>/media/`、`<slug>/source/` | 做课程的工具 | 只有课程项目有：笔记里的截图；老师的原话，一块一份 |
 | `_course/…` | 做课程的工具 | 只有课程项目有。下划线开头，不算项目 |
 | `_deleted/<日期时间>-<slug>/` | 服务 | 首页上删掉的项目，整个挪到这里，首页不再列。挪回数据目录、去掉前面的日期时间就找回来了。下划线开头，不算项目 |
 | `_deleted/<slug>-备注/qa/<id>.json` | 服务 | 学习页上删掉的备注（连同挂在它下面的备注），每个问答挪到这里。挪回 `<slug>/data/qa/` 就找回来了 |
+| `_deleted/<slug>-文件/` | 服务 | 学习页「资料」弹窗里删掉的项目文件，挪到这里。挪回 `<slug>/files/` 就找回来了 |
 
 学习页不再生成 `index.html`：服务每次打开都用 `template.html` 现场生成。以前留下的 `index.html`、`meta.json` 没用了，留着不影响。
 
@@ -66,6 +67,9 @@
     { "t": "text", "md": "……" },
     { "t": "view", "kind": "flow", "…": "…" }
   ],
+  "backend": "claude",                 // 可选：这次回答用的是哪家命令行 AI（claude | agy | codex）
+  "model": "opus",                     // 可选：这次回答用的模型名称
+  "attachments": ["files/a.png"],      // 可选：这次提问附带的当前项目 files/ 下文件相对路径
   "interrupted": true,                 // 可选：回答中途断了，存下的是收到的部分
   "marks": [                           // 可选：学习者在这个回答里标黄的地方
     { "start": 12, "end": 40, "text": "标记的原文" }  // 在回答文字（textContent）里的位置；对不上时按原文找
