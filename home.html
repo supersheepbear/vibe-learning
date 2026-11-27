@@ -75,6 +75,12 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
 .send:active { transform: scale(.94); }
 #q:placeholder-shown ~ .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
 #new.has-att #go:not(:disabled) { background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.home-modes { display: flex; justify-content: flex-start; margin: 10px 4px 0; }
+.mode-pills { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); }
+.mode-btn { border: 0; background: none; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; line-height: 1.35; color: var(--ink-3); cursor: pointer; transition: background .15s, color .15s; }
+.mode-btn:hover { color: var(--ink); }
+.mode-btn.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mode-btn:disabled { opacity: .5; cursor: default; }
 .status { margin: 10px 4px 0; color: var(--ink-3); font-size: 13px; }
 /* 学过的项目：一张一张的卡片，最近问过的在前 */
 .list-h { margin: 52px 4px 12px; color: var(--ink-3); font-size: 13px; font-weight: 500; }
@@ -151,6 +157,12 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </form>
+  <div class="home-modes" id="home-modes">
+    <div class="mode-pills" role="radiogroup" aria-label="开新项目方式">
+      <button type="button" class="mode-btn on" data-mode="direct" aria-pressed="true">直接讲</button>
+      <button type="button" class="mode-btn" data-mode="intake" aria-pressed="false">先摸底</button>
+    </div>
+  </div>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
   <div id="projects" hidden><p class="list-h">我的学习</p><div class="list" id="list"></div></div>
@@ -271,6 +283,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     $('home').classList.add('course-view');
     $('home-title').hidden = true;
     $('new').hidden = true;
+    $('home-modes').hidden = true;
     $('models').hidden = true;
     $('course-head').hidden = false;
     $('course-head').innerHTML = '<a class="back" href="/"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>我的学习</a>' +
@@ -388,15 +401,36 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     if (files.length) { e.preventDefault(); if (!busy) addFiles(files); }
   });
 
-  // 写了一句话：开一个新项目，跳进去，让它回答这句话
+  // 开始方式：默认「直接讲」，可选「先摸底」
+  let startMode = 'direct';
+  function setStartMode(mode) {
+    startMode = mode === 'intake' ? 'intake' : 'direct';
+    $('home-modes').querySelectorAll('[data-mode]').forEach((b) => {
+      const on = b.dataset.mode === startMode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  $('home-modes').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b || busy) return;
+    setStartMode(b.dataset.mode);
+  });
+
+  // 写了一句话：开一个新项目，跳进去，让它回答这句话（或先摸底）
   let busy = false;
+  function setBusy(v) {
+    busy = v;
+    $('go').disabled = v;
+    $('btn-attach').disabled = v;
+    $('home-modes').querySelectorAll('[data-mode]').forEach((b) => { b.disabled = v; });
+  }
   async function start() {
     const rawText = q.value.trim();
     const text = rawText || (pendingFiles.length ? '请结合附带的文件讲解一下' : '');
     if (!text || busy) return;
-    busy = true;
-    $('go').disabled = true;
-    $('btn-attach').disabled = true;
+    const useIntake = startMode === 'intake';
+    setBusy(true);
     say('');
     let createdSlug = '';
     try {
@@ -404,7 +438,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       const r = await fetch('/api/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ q: text, ...(files.length ? { deferPrepare: true } : {}) }),
+        body: JSON.stringify({ q: text, ...((files.length || useIntake) ? { deferPrepare: true } : {}) }),
       });
       const j = await r.json();
       if (!r.ok || !j.slug) throw new Error(j.error || 'new');
@@ -422,27 +456,27 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
           if (!up.ok || !uj.ok) throw new Error(uj.error || 'upload');
           uploaded.push(uj);
         }
-        const pr = await fetch('/' + encodeURIComponent(j.slug) + '/api/prepare', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ q: text, attachments: uploaded.map((u) => u.path) }),
-        });
-        if (!pr.ok) {
-          const pj = await pr.json().catch(() => ({}));
-          console.warn('prepare failed', pr.status, pj);
-          throw new Error(pj.error || 'prepare');
+        if (!useIntake) {
+          const pr = await fetch('/' + encodeURIComponent(j.slug) + '/api/prepare', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ q: text, attachments: uploaded.map((u) => u.path) }),
+          });
+          if (!pr.ok) {
+            const pj = await pr.json().catch(() => ({}));
+            console.warn('prepare failed', pr.status, pj);
+            throw new Error(pj.error || 'prepare');
+          }
         }
         try { sessionStorage.setItem('vl:init-att:' + j.slug, JSON.stringify(uploaded)); } catch {}
       }
-      location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(text);
+      location.href = '/' + encodeURIComponent(j.slug) + '/?' + (useIntake ? 'intake=1&' : '') + 'ask=' + encodeURIComponent(text);
     } catch (err) {
       if (createdSlug) {
         await fetch('/api/project?slug=' + encodeURIComponent(createdSlug), { method: 'DELETE' }).catch(() => {});
       }
       say(location.protocol === 'file:' ? '没连上本机服务。' : err && err.message === 'too_large' ? '有文件超过 15 MB 上限。' : '没开成，再试一次。');
-      busy = false;
-      $('go').disabled = false;
-      $('btn-attach').disabled = false;
+      setBusy(false);
     }
   }
 

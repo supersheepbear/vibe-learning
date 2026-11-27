@@ -598,6 +598,47 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .epop-hint { margin: 0 0 8px; font-size: 12px; color: var(--ink-3); line-height: 1.45; }
 .epop-err { margin: 0 0 8px; font-size: 12px; color: var(--r-contrast); line-height: 1.45; }
 .epop-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* ---------- 开题摸底卡片 ---------- */
+.intake-card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow); padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+.intake-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; }
+.intake-head h1 { margin: 0; font: 700 22px/1.35 var(--f-display); }
+.intake-round { font-size: 12.5px; color: var(--ink-3); background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.intake-q-preview { margin: 0; font-size: 14px; color: var(--ink-2); padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--paper); border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }
+.intake-summary { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.intake-list { display: flex; flex-direction: column; gap: 16px; }
+.intake-item { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--rule); min-width: 0; }
+.intake-item:first-child { padding-top: 0; border-top: 0; }
+.intake-q-text { font-weight: 600; font-size: 15px; line-height: 1.5; }
+.intake-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.intake-opt { border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; line-height: 1.4; cursor: pointer; text-align: left; max-width: 100%; overflow-wrap: anywhere; transition: border-color .15s, background .15s, color .15s; }
+.intake-opt:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+.intake-opt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.intake-note, .intake-text, .quiz-input { width: 100%; min-width: 0; max-width: 100%; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 7px 10px; font-size: 13.5px; line-height: 1.5; }
+.intake-note:focus, .intake-text:focus, .quiz-input:focus { outline: none; border-color: var(--accent); background: var(--sheet); }
+.intake-text, .quiz-input { resize: vertical; }
+.intake-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 4px; }
+.intake-foot .intake-skip { margin-left: auto; }
+.intake-err { margin: 0; font-size: 13.5px; color: var(--r-contrast); }
+
+/* ---------- 随堂小测弹窗与问答标签 ---------- */
+.q-tag { display: inline-block; margin-bottom: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.quiz-wrap { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.quiz-lead { margin: 0; font-weight: 650; font-size: 15.5px; color: var(--ink); }
+.quiz-item { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule); min-width: 0; }
+.quiz-item:first-of-type { padding-top: 0; border-top: 0; }
+.quiz-q { font-size: 14.5px; font-weight: 600; line-height: 1.55; }
+.quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz-opt { border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 13px; font-size: 13.5px; line-height: 1.4; cursor: pointer; text-align: left; max-width: 100%; overflow-wrap: anywhere; transition: border-color .15s, background .15s, color .15s; }
+.quiz-opt:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+.quiz-opt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.quiz-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.quiz-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.quiz-foot .hint { margin-right: auto; }
+@media (max-width: 720px) {
+  .intake-card { padding: 16px; }
+  .intake-foot .intake-skip { margin-left: 0; }
+}
 </style>
 
 <div class="app" id="app">
@@ -608,6 +649,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     <nav class="parts-nav" id="parts-nav" aria-label="这一集分几段" hidden><button type="button" data-part="pre">预习</button><button type="button" data-part="learn">学</button><button type="button" data-part="review">复习</button></nav>
     <button type="button" class="btn" id="btn-video" hidden>视频</button>
     <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>复述</button>
+    <button type="button" class="btn" id="btn-quiz" hidden>考考我</button>
     <button type="button" class="btn" id="btn-files" title="项目文件和本机资料路径">资料</button>
     <button type="button" class="btn" id="btn-map" title="所有页和问题画成一张地图">地图</button>
     <button type="button" class="btn epill" id="btn-engine" title="切换命令行 AI 后端">Claude Code · opus</button>
@@ -744,6 +786,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     fileMeta: {},
     filesList: [],
     uploading: false,
+    intake: null,
   };
 
   // ---------- 图：每种一个画法 ----------
@@ -1140,7 +1183,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (v != null) out.push('视频现在停在 ' + fmtTime(v) + '。');
     return out.join('\n\n');
   }
-  function buildPrompt(question, t, card, near, attPaths, excludeId) {
+  function buildPrompt(question, t, card, near, attPaths, excludeId, extra) {
     // 课程里预先放好的笔记不算「最近的问答」，它们在上面单独给
     const recent = pageQAs(t).filter((q) => !isLesson(q) && q.id !== excludeId).slice(-5).map(qaGist).join('\n\n') || '（这一页还没有问答）';
     const sources = arr(TOPIC.sources).map((s) => '- ' + (s.path || s.url) + (s.note ? '：' + s.note : '')).join('\n') || '（没有指定）';
@@ -1157,15 +1200,23 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       }
       return '- ' + p + (ex ? '（已提取纯文本副本：' + ex + '）' : '');
     }).join('\n');
+    const intakeExtra = extra && str(extra.intakeContext) && !(TOPIC.brief || '').includes(extra.intakeContext)
+      ? '【开题摸底背景】\n' + extra.intakeContext
+      : '';
+    const quizExtra = extra && extra.quiz
+      ? '【随堂小测批改要求】\n这是学习者提交的随堂小测作答。请逐题批改对错、点明哪里推演对了、哪里有概念误区，并画一张纠错或模型推演图（SVG）把容易想偏的地方和正确模型对照画出来。严格按回答格式输出 JSON 行。'
+      : '';
     return [
       '你是学习者的导师。他在自己电脑上的学习页面里问你问题；页面会把你的输出画成带图的回答。',
       '学习者：' + (TOPIC.learner || '没有说明'),
       '主题：' + TOPIC.title + (TOPIC.scope ? '。他想弄懂：' + TOPIC.scope : ''),
       '资料在哪（只有 files/ 可以写）：\n' + sources,
       TOPIC.brief ? '【底稿：整理好的背景】\n' + TOPIC.brief : '',
+      intakeExtra,
       '【回答格式】\n' + SPEC,
       courseBrief(t, near),
       retell ? retellBrief(t) : '',
+      quizExtra,
       inRetell ? '【这一页在一页复述里】他在复述「' + pageLabel(inRetell) + '」那个回答时，选中一段接着问。' : '',
       chain.length ? '【这一页是怎么来的】这是一条备注，他选中一段文字问出来的，围绕那一段回答：\n' + chain.join('\n接着，') : '',
       '【这一页最近的问答】\n' + recent,
@@ -1215,7 +1266,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   async function runPromptAndStream(p, existingQa) {
     const tick = setInterval(renderPendingStatus, 1000);
     try {
-      const prompt = buildPrompt(p.q, p.t, p.card, p.near, p.attachments, existingQa ? existingQa.id : null);
+      const prompt = buildPrompt(p.q, p.t, p.card, p.near, p.attachments, existingQa ? existingQa.id : null, { intakeContext: p.intakeContext, quiz: p.quiz });
       const r = await S.sample([{ role: 'user', content: prompt }], {
         signal: p.ctl.signal,
         attachments: p.attachments,
@@ -1277,7 +1328,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       }
     }
     const draft = S.draft && S.draft.t === t ? S.draft : null;
-    const p = { q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, attachments, text: '', status: '', started: Date.now(), ctl: new AbortController() };
+    const p = { q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, attachments, intakeContext: opt.intakeContext || '', quiz: !!opt.quiz, text: '', status: '', started: Date.now(), ctl: new AbortController() };
     S.pending = p;
     if (p.card) { delete S.inputs[t]; S.active = t; } else { $('ask-input').value = ''; autosize(); }
     renderStream(!p.card && !p.near);
@@ -1293,7 +1344,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       try { const res = await S.files.list(); S.filesList = arr(res.files); } catch { /* 沿用已有缓存 */ }
     }
     const t = pageOf(qa);
-    const p = { retryId: qa.id, q: qa.q, t, anchor: qa.anchor || null, retell: qa.retell || null, card: false, near: qa.near || null, attachments: arr(qa.attachments).filter(str), text: '', status: '', started: Date.now(), ctl: new AbortController() };
+    const p = { retryId: qa.id, q: qa.q, t, anchor: qa.anchor || null, retell: qa.retell || null, card: false, near: qa.near || null, attachments: arr(qa.attachments).filter(str), quiz: !!qa.quiz, text: '', status: '', started: Date.now(), ctl: new AbortController() };
     S.pending = p;
     renderStream();
     renderComposer();
@@ -1321,6 +1372,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       anchor: p.anchor || undefined,
       retell: p.retell || undefined,
       attachments: arr(p.attachments).length ? arr(p.attachments) : undefined,
+      quiz: p.quiz || undefined,
       blocks,
       backend: meta && meta.backend ? meta.backend : undefined,
       model: meta && meta.model ? meta.model : undefined,
@@ -1422,7 +1474,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const rt = inRetell ? '' : '<button type="button" class="ico rt' + (retellsOf(qa.id).length ? ' on' : '') + '" data-retell="' + esc(qa.id) + '" aria-label="复述" data-tip="复述">' + ICON_RETELL + '</button>';
     // 课程里：预先放好的笔记带 lesson；学习者在笔记某一块旁边问的（near），接在那一块后面，往里缩一点
     const cls = lesson ? ' lesson' : !qa.thread && qa.near && COURSE() ? ' asked' : '';
-    return '<article class="qa' + cls + '" id="qa-' + esc(qa.id) + '" data-qa="' + esc(qa.id) + '"><div class="q">' + esc(qa.q) + '</div>' + qAttsHTML(qa) +
+    const qTag = qa.quiz ? '<div class="q-tag">随堂小测</div>' : '';
+    return '<article class="qa' + cls + '" id="qa-' + esc(qa.id) + '" data-qa="' + esc(qa.id) + '">' + qTag + '<div class="q">' + esc(qa.q) + '</div>' + qAttsHTML(qa) +
       '<div class="a">' + inner + (qa.interrupted ? '<p class="hint">回答中断了，上面是收到的部分。</p>' : '') + meta + retry + rt + '</div></article>';
   }
   // 一页的问答。课程的开头那一页：这一集的标题，然后笔记一块一块排下来，分三段；
@@ -1557,6 +1610,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const focused = document.activeElement && document.activeElement.classList.contains('card-input') ? document.activeElement.dataset.t : null;
     const qs = pageQAs(t);
     let main = t === RT ? retellsHTML() : (t ? headHTML(t) : '') + streamHTML(t, qs);
+    if (!main && !t && S.intake) main = intakeHTML();
     if (!main) main = emptyHTML();
     const notes = qs.flatMap((q) => notesOn(q.id));
     const trail = t ? trailHTML() : '';
@@ -1706,21 +1760,264 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
   }
 
+  function intakeHTML() {
+    const it = S.intake;
+    if (!it) return '';
+    const roundTag = '<span class="intake-round">第 ' + (it.round || 1) + ' / ' + (it.maxRounds || 3) + ' 轮</span>';
+    const head = '<div class="intake-head"><h1>先摸一下底</h1>' + roundTag + '</div>' +
+      '<p class="intake-q-preview">想学：' + esc(it.q) + '</p>' +
+      (it.summary ? '<p class="intake-summary">目前已了解：' + esc(it.summary) + (it.ready ? '（信息已足够，可以直接开始学习）' : '') + '</p>' : '');
+    if (it.loading) {
+      return '<section class="intake-card" id="intake-card">' + head +
+        '<div class="status">正在准备摸底问题（第 ' + (it.round || 1) + ' 轮）…</div>' +
+        '<div class="intake-foot"><button type="button" class="btn intake-skip" id="intake-skip" data-intake-skip>取消并直接讲</button></div></section>';
+    }
+    if (it.error) {
+      return '<section class="intake-card" id="intake-card">' + head +
+        '<p class="intake-err">' + esc(it.error) + '</p>' +
+        '<div class="intake-foot"><button type="button" class="btn primary" id="intake-retry" data-intake-retry>重试</button>' +
+        '<button type="button" class="btn intake-skip" id="intake-skip" data-intake-skip>跳过，直接讲</button></div></section>';
+    }
+    const qsHtml = arr(it.questions).map((qItem, idx) => {
+      const ans = (it.answers && it.answers[qItem.id]) || { selected: [], text: '' };
+      const selSet = new Set(arr(ans.selected));
+      const opts = qItem.kind === 'single' || qItem.kind === 'multi'
+        ? '<div class="intake-opts">' + arr(qItem.options).map((o) => '<button type="button" class="intake-opt' + (selSet.has(o.id) ? ' on' : '') + '" data-intake-q="' + esc(qItem.id) + '" data-intake-opt="' + esc(o.id) + '" data-intake-kind="' + esc(qItem.kind) + '">' + esc(o.label) + '</button>').join('') + '</div>' +
+          '<input type="text" class="intake-note" data-intake-note="' + esc(qItem.id) + '" maxlength="400" placeholder="可选：补充说明…" value="' + esc(ans.text || '') + '">'
+        : '<textarea class="intake-text" rows="2" data-intake-note="' + esc(qItem.id) + '" maxlength="500" placeholder="简单写一两句（也可留空）">' + esc(ans.text || '') + '</textarea>';
+      return '<div class="intake-item" data-intake-item="' + esc(qItem.id) + '"><div class="intake-q-text">' + (idx + 1) + '. ' + esc(qItem.text) + '</div>' +
+        (qItem.hint ? '<p class="hint">' + esc(qItem.hint) + '</p>' : '') + opts + '</div>';
+    }).join('');
+    const moreBtn = (it.round || 1) < (it.maxRounds || 3)
+      ? '<button type="button" class="btn" id="intake-more" data-intake-more' + (it.submitting ? ' disabled' : '') + '>继续追问一轮</button>'
+      : '';
+    return '<section class="intake-card" id="intake-card">' + head +
+      '<div class="intake-list">' + qsHtml + '</div>' +
+      '<div class="intake-foot"><button type="button" class="btn primary" id="intake-start" data-intake-finish' + (it.submitting ? ' disabled' : '') + '>' + (it.submitting ? '正在开讲…' : '开始学习') + '</button>' +
+      moreBtn +
+      '<button type="button" class="btn intake-skip" id="intake-skip" data-intake-skip' + (it.submitting ? ' disabled' : '') + '>跳过，直接讲</button></div></section>';
+  }
+  async function fetchIntakeRound() {
+    const it = S.intake;
+    if (!it) return;
+    if (it.ctl) it.ctl.abort();
+    const ctl = new AbortController();
+    it.ctl = ctl;
+    it.loading = true;
+    it.error = '';
+    it.round = it.history.length + 1;
+    renderStream();
+    try {
+      const r = await fetch('api/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, history: it.history }),
+        signal: ctl.signal,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (S.intake !== it || ctl.signal.aborted) return;
+      if (!r.ok || !Array.isArray(j.questions) || !j.questions.length) {
+        throw new Error(j.message || j.error || '没拿到有效摸底题，可以点「跳过，直接讲」');
+      }
+      it.loading = false;
+      it.ctl = null;
+      it.round = j.round || (it.history.length + 1);
+      it.maxRounds = j.maxRounds || 3;
+      it.summary = j.summary || '';
+      it.ready = !!j.ready;
+      it.questions = j.questions;
+      it.answers = {};
+      for (const qItem of j.questions) it.answers[qItem.id] = { selected: [], text: '' };
+      renderStream();
+    } catch (err) {
+      if (ctl.signal.aborted || S.intake !== it) return;
+      it.loading = false;
+      it.ctl = null;
+      it.error = (err && err.message) || '摸底出题失败，可以重试或直接跳过。';
+      renderStream();
+    }
+  }
+  function startIntake(q, attachments) {
+    S.intake = {
+      q,
+      attachments: arr(attachments).filter(str),
+      loading: true,
+      submitting: false,
+      error: '',
+      round: 1,
+      maxRounds: 3,
+      summary: '',
+      ready: false,
+      questions: [],
+      answers: {},
+      history: [],
+      ctl: null,
+    };
+    fetchIntakeRound();
+  }
+  function nextIntakeRound() {
+    const it = S.intake;
+    if (!it || it.loading || it.submitting || it.round >= it.maxRounds) return;
+    it.history.push({ questions: it.questions, answers: it.answers });
+    fetchIntakeRound();
+  }
+  async function finishIntake() {
+    const it = S.intake;
+    if (!it || it.loading || it.submitting) return;
+    it.submitting = true;
+    const rounds = it.history.concat(it.questions.length ? [{ questions: it.questions, answers: it.answers }] : []);
+    renderStream();
+    try {
+      const r = await fetch('api/intake/finish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: it.q, attachments: it.attachments, rounds }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.message || j.error || 'finish_failed');
+      if (j.topic) { TOPIC = j.topic; document.title = TOPIC.title || document.title; }
+      const origQ = it.q;
+      const origAtt = it.attachments;
+      const intakeContext = j.intakeContext || '';
+      S.intake = null;
+      ask(origQ, { ...(origAtt.length ? { attachments: origAtt } : {}), intakeContext });
+    } catch {
+      it.submitting = false;
+      toast('保存摸底信息失败，再试一次或点「跳过，直接讲」。');
+      renderStream();
+    }
+  }
+  function skipIntake() {
+    const it = S.intake;
+    if (!it) return;
+    if (it.ctl) it.ctl.abort();
+    const origQ = it.q;
+    const origAtt = it.attachments;
+    S.intake = null;
+    if (/^https?:$/.test(location.protocol)) {
+      fetch('api/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: origQ, attachments: origAtt }),
+      }).catch(() => {});
+    }
+    ask(origQ, origAtt.length ? { attachments: origAtt } : undefined);
+  }
+
+  // ---------- 考考我：随堂小测 ----------
+  let quizCtl = null;
+  let quizState = null;
+  function closeModal() {
+    if (quizCtl) { quizCtl.abort(); quizCtl = null; }
+    quizState = null;
+    $('modal').hidden = true;
+  }
+  function qaQuizSummary(qa) {
+    const views = arr(qa.blocks).filter((b) => b.t === 'view').map((b) => (b.title ? '「' + b.title + '」' : KINDS[b.kind] || '') + (b.alt ? '：' + b.alt : ''));
+    const txt = answerText(qa).slice(0, 700);
+    return (txt || '（含图表讲解）') + (views.length ? '｜配图：' + views.join('、') : '');
+  }
+  function renderQuizModalBody() {
+    if (!quizState) return;
+    const qs = quizState;
+    $('modal-title').textContent = qs.title || '考考我';
+    if (qs.loading) {
+      $('modal-body').innerHTML = '<div class="quiz-wrap"><div class="status">正在根据本页内容出题…</div><div class="quiz-foot"><button type="button" class="btn" id="quiz-cancel">取消</button></div></div>';
+      return;
+    }
+    if (qs.error) {
+      $('modal-body').innerHTML = '<div class="quiz-wrap"><p class="intake-err">' + esc(qs.error) + '</p><div class="quiz-foot"><button type="button" class="btn" id="quiz-cancel">关闭</button><button type="button" class="btn primary" id="quiz-retry">再试一次</button></div></div>';
+      return;
+    }
+    const items = arr(qs.questions).map((z, idx) => {
+      const ans = qs.answers[z.id] || { selected: '', text: '' };
+      if (z.kind === 'single') {
+        const opts = arr(z.options).map((o) => '<button type="button" class="quiz-opt' + (ans.selected === o.id ? ' on' : '') + '" data-quiz-q="' + esc(z.id) + '" data-quiz-opt="' + esc(o.id) + '">' + esc(o.label) + '</button>').join('');
+        return '<div class="quiz-item" data-quiz-item="' + esc(z.id) + '"><div class="quiz-q">' + (idx + 1) + '. ' + esc(z.text) + '</div><div class="quiz-opts">' + opts + '</div></div>';
+      }
+      return '<div class="quiz-item" data-quiz-item="' + esc(z.id) + '"><div class="quiz-q">' + (idx + 1) + '. ' + esc(z.text) + '</div>' +
+        '<textarea class="quiz-input" rows="2" data-quiz-text="' + esc(z.id) + '" maxlength="800" placeholder="写下你的判断或推演…">' + esc(ans.text || '') + '</textarea>' +
+        '<div class="quiz-actions"><button type="button" class="btn sm" data-quiz-unsure="' + esc(z.id) + '">不确定，想看讲解</button></div></div>';
+    }).join('');
+    $('modal-body').innerHTML = '<div class="quiz-wrap">' + items +
+      '<div class="quiz-foot"><span class="hint">共 ' + arr(qs.questions).length + ' 题</span><button type="button" class="btn" id="quiz-cancel">取消</button><button type="button" class="btn primary" id="quiz-submit">交卷批改</button></div></div>';
+  }
+  async function openQuizModal() {
+    if (!hasQuizTarget()) return;
+    if (S.sample === undefined) { toast('正在连接本机服务，稍等一下。'); return; }
+    if (!S.sample) { toast('现在连不上本机服务，先启动 Vibe Learning 服务。'); return; }
+    if (S.pending || S.uploading) { toast('上一个问题还在回答，等它答完。'); return; }
+    if (quizCtl) quizCtl.abort();
+    const ctl = new AbortController();
+    quizCtl = ctl;
+    const qas = pageQAs(S.page).filter((q) => !isLesson(q)).slice(-8).map((q) => ({ q: q.q, summary: qaQuizSummary(q) }));
+    quizState = { loading: true, error: '', title: '考考我', questions: [], answers: {} };
+    renderQuizModalBody();
+    $('modal').hidden = false;
+    try {
+      const r = await fetch('api/quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ qas }),
+        signal: ctl.signal,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (ctl.signal.aborted || quizCtl !== ctl) return;
+      if (!r.ok || !Array.isArray(j.questions) || !j.questions.length) {
+        throw new Error(j.message || j.error || '没能生成有效小测题，再试一次。');
+      }
+      quizCtl = null;
+      quizState = { loading: false, error: '', title: j.title || '随堂小测', questions: j.questions, answers: {} };
+      for (const z of j.questions) quizState.answers[z.id] = { selected: '', text: '' };
+      renderQuizModalBody();
+    } catch (err) {
+      if (ctl.signal.aborted || quizCtl !== ctl) return;
+      quizCtl = null;
+      quizState = { loading: false, error: (err && err.message) || '出题失败，再试一次。', title: '考考我', questions: [], answers: {} };
+      renderQuizModalBody();
+    }
+  }
+  function submitQuiz() {
+    if (!quizState || quizState.loading || !arr(quizState.questions).length) return;
+    const qs = quizState;
+    const lines = ['随堂小测：' + (qs.title || '随堂小测')];
+    qs.questions.forEach((z, idx) => {
+      const ans = qs.answers[z.id] || { selected: '', text: '' };
+      let ansText = '';
+      if (z.kind === 'single') {
+        const opt = arr(z.options).find((o) => o.id === ans.selected);
+        ansText = opt ? opt.label : '（未作答 / 不确定）';
+      } else {
+        ansText = (ans.text || '').trim() || '（未作答 / 不确定）';
+      }
+      lines.push((idx + 1) + '. ' + z.text);
+      lines.push('我的回答：' + ansText);
+    });
+    const displayQ = lines.join('\n');
+    closeModal();
+    ask(displayQ, { quiz: true });
+  }
+
   // ---------- 换页：左边的目录、返回、地图 ----------
   const scrollMemo = {};
   // 地址里 # 后面：t 是哪一页；q 是滚到哪个问答（首页上点一个思维模型，跳到它在复述页里的那个回答）
   const hashParam = (k) => { try { return new URLSearchParams(location.hash.replace(/^#/, '')).get(k) || ''; } catch { return ''; } };
   const pageFromHash = () => hashParam('t');
+  function hasQuizTarget() {
+    if (S.page === RT || retellOf(S.page)) return false;
+    return pageQAs(S.page).some((q) => !isLesson(q) && !(S.pending && S.pending.retryId === q.id));
+  }
   function renderCrumbs() {
     // 课程的一集：标题前面是课名，点了回到这门课的页
     const c = COURSE();
     $('crumbs').innerHTML = (courseUrl() ? '<a class="crumb-up" href="' + courseUrl() + '" title="这门课的每一集">' + esc(c.name) + '</a><span class="crumb-sep" aria-hidden="true">/</span>' : '') +
       '<button type="button" class="crumb" data-go="" title="回到开头那一页">' + esc(TOPIC.title) + '</button>';
     $('ask-input').placeholder = retellOf(S.page) && !pageQAs(S.page).length ? '用自己的话讲讲' : S.page ? '在这一页接着问' : '想到什么就问';
-    // 复述合集页上没有可问的；有过复述，顶栏才有「复述」
-    $('ask-form').hidden = S.page === RT;
+    // 复述合集页或摸底卡片页上不显示底部输入框；有过复述，顶栏才有「复述」；当前页有已完成普通问答时显示「考考我」
+    $('ask-form').hidden = S.page === RT || (!!S.intake && !S.page && !S.qas.length);
     $('btn-retells').hidden = S.page !== RT && !retellPages().some((t) => pageQAs(t).length);
     $('btn-retells').classList.toggle('on', S.page === RT);
+    $('btn-quiz').hidden = !hasQuizTarget();
     // 顶栏只列这一集笔记里有的段（新做的课只有预习、复习两段）
     const parts = new Set(COURSE() ? S.qas.filter(isLesson).map((q) => q.lesson.part) : []);
     $('parts-nav').hidden = !parts.size;
@@ -2489,7 +2786,41 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask(el.value, { t: el.dataset.t, card: true }); }
     else if (e.key === 'Escape') { el.blur(); if (!dropDraft()) activate(null); }
   });
+  $('stream').addEventListener('click', (e) => {
+    const it = S.intake;
+    if (!it) return;
+    const x = e.target;
+    const optBtn = x.closest('[data-intake-opt]');
+    if (optBtn && !it.loading && !it.submitting) {
+      const qid = optBtn.dataset.intakeQ;
+      const oid = optBtn.dataset.intakeOpt;
+      const kind = optBtn.dataset.intakeKind;
+      const entry = it.answers[qid] || (it.answers[qid] = { selected: [], text: '' });
+      if (kind === 'multi') {
+        const i = entry.selected.indexOf(oid);
+        if (i >= 0) entry.selected.splice(i, 1); else entry.selected.push(oid);
+        optBtn.classList.toggle('on', entry.selected.includes(oid));
+      } else {
+        const same = entry.selected.length === 1 && entry.selected[0] === oid;
+        entry.selected = same ? [] : [oid];
+        const box = optBtn.closest('.intake-opts');
+        if (box) box.querySelectorAll('[data-intake-opt]').forEach((b) => b.classList.toggle('on', entry.selected.includes(b.dataset.intakeOpt)));
+      }
+      return;
+    }
+    if (x.closest('[data-intake-finish]')) { finishIntake(); return; }
+    if (x.closest('[data-intake-more]')) { nextIntakeRound(); return; }
+    if (x.closest('[data-intake-skip]')) { skipIntake(); return; }
+    if (x.closest('[data-intake-retry]')) { fetchIntakeRound(); }
+  });
   $('stream').addEventListener('input', (e) => {
+    const noteEl = e.target.closest && e.target.closest('[data-intake-note]');
+    if (noteEl && S.intake) {
+      const qid = noteEl.dataset.intakeNote;
+      const entry = S.intake.answers[qid] || (S.intake.answers[qid] = { selected: [], text: '' });
+      entry.text = noteEl.value;
+      return;
+    }
     if (!e.target.classList.contains('card-input')) return;
     S.inputs[e.target.dataset.t] = e.target.value;
     fit(e.target, 120);
@@ -2528,9 +2859,32 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     if (files.length) { e.preventDefault(); if (!S.pending && !S.uploading) addFiles(files); }
   });
+  $('btn-quiz').addEventListener('click', openQuizModal);
   $('btn-files').addEventListener('click', openFilesModal);
   $('modal-body').addEventListener('click', async (e) => {
     const t = e.target;
+    const qOpt = t.closest('[data-quiz-opt]');
+    if (qOpt && quizState) {
+      const qid = qOpt.dataset.quizQ;
+      const oid = qOpt.dataset.quizOpt;
+      const entry = quizState.answers[qid] || (quizState.answers[qid] = { selected: '', text: '' });
+      entry.selected = entry.selected === oid ? '' : oid;
+      const box = qOpt.closest('.quiz-opts');
+      if (box) box.querySelectorAll('[data-quiz-opt]').forEach((b) => b.classList.toggle('on', b.dataset.quizOpt === entry.selected));
+      return;
+    }
+    const qUnsure = t.closest('[data-quiz-unsure]');
+    if (qUnsure && quizState) {
+      const qid = qUnsure.dataset.quizUnsure;
+      const entry = quizState.answers[qid] || (quizState.answers[qid] = { selected: '', text: '' });
+      entry.text = '不确定，想看讲解';
+      const ta = $('modal-body').querySelector('[data-quiz-text="' + CSS.escape(qid) + '"]');
+      if (ta) ta.value = entry.text;
+      return;
+    }
+    if (t.closest('#quiz-submit')) { submitQuiz(); return; }
+    if (t.closest('#quiz-cancel')) { closeModal(); return; }
+    if (t.closest('#quiz-retry')) { openQuizModal(); return; }
     if (t.closest('#modal-files-back')) { openFilesModal(); return; }
     const pv = t.closest('[data-preview-file]');
     if (pv) { openFile(pv.dataset.previewFile, true); return; }
@@ -2568,6 +2922,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
   });
   $('modal-body').addEventListener('input', (e) => {
+    if (e.target.dataset && e.target.dataset.quizText && quizState) {
+      const qid = e.target.dataset.quizText;
+      const entry = quizState.answers[qid] || (quizState.answers[qid] = { selected: '', text: '' });
+      entry.text = e.target.value;
+      return;
+    }
     if (e.target.id === 'src-path') srcDraftPath = e.target.value;
     else if (e.target.id === 'src-note') srcDraftNote = e.target.value;
   });
@@ -2596,9 +2956,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // 返回：开着地图就先关上地图；不然退回上一步
   $('btn-back').addEventListener('click', goBack);
   $('map-close').addEventListener('click', closeMap);
-  $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
-  $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeEnginePop(); closeMap(); disarmRetry(); } });
+  $('modal-close').addEventListener('click', closeModal);
+  $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeModal(); hideBar(); closeColorPop(); closeEnginePop(); closeMap(); disarmRetry(); } });
+  window.addEventListener('pagehide', () => {
+    if (S.intake && S.intake.ctl) S.intake.ctl.abort();
+    if (quizCtl) quizCtl.abort();
+  });
 
   // ---------- 命令行 AI 后端切换 ----------
   let epSelected = 'claude';
@@ -2864,8 +3228,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   // Claude Code 重新生成了学习页：手上没事就直接刷新，有没发出去的字就先提醒
   // 首页上写的那句话带在地址里（?ask=）：项目还是空的，就直接问它
   function askFromHome() {
-    const q = new URLSearchParams(location.search).get('ask');
+    const params = new URLSearchParams(location.search);
+    const q = params.get('ask');
     if (!q) return;
+    const wantIntake = params.get('intake') === '1';
     let initAtt = [];
     try {
       const raw = sessionStorage.getItem('vl:init-att:' + TOPIC.slug);
@@ -2880,7 +3246,48 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       }
     } catch { /* ignore */ }
     try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* 本地文件打开时不改地址 */ }
-    if (!S.qas.length && !S.page && !S.pending) ask(q, initAtt.length ? { attachments: initAtt } : undefined);
+    if (!S.qas.length && !S.page && !S.pending) {
+      if (wantIntake) startIntake(q, initAtt);
+      else ask(q, initAtt.length ? { attachments: initAtt } : undefined);
+    }
+  }
+  if (location.protocol === 'file:') {
+    window.addEventListener('vl:probe-intake', (e) => {
+      const d = e && e.detail;
+      if (!d || typeof d !== 'object') return;
+      S.qas = [];
+      S.page = '';
+      S.pending = null;
+      S.intake = {
+        q: String(d.q || '什么是 TCP 三次握手？'),
+        attachments: [],
+        loading: !!d.loading,
+        submitting: !!d.submitting,
+        error: String(d.error || ''),
+        round: d.round || 1,
+        maxRounds: d.maxRounds || 3,
+        summary: String(d.summary || ''),
+        ready: !!d.ready,
+        questions: arr(d.questions),
+        answers: d.answers && typeof d.answers === 'object' ? d.answers : {},
+        history: arr(d.history),
+        ctl: null,
+      };
+      renderStream();
+    });
+    window.addEventListener('vl:probe-quiz', (e) => {
+      const d = e && e.detail;
+      if (!d || typeof d !== 'object') return;
+      quizState = {
+        loading: !!d.loading,
+        error: String(d.error || ''),
+        title: String(d.title || '随堂小测'),
+        questions: arr(d.questions),
+        answers: d.answers && typeof d.answers === 'object' ? d.answers : {},
+      };
+      renderQuizModalBody();
+      $('modal').hidden = false;
+    });
   }
   // 项目本身变了（刚开的项目起好了标题、底稿、可以接着问的问题）：换上新的，不刷新页面
   async function topicChanged() {

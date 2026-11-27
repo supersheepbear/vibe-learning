@@ -579,6 +579,7 @@ const runner = `<script>
       if (document.querySelector('#main .qa[data-qa="zz-check"]')) out.push({ where: '复述页', kind: '复述页里还看得到原来的回答', detail: '' });
       if (document.querySelector('#main .rt')) out.push({ where: '复述页', kind: '复述页里的回答也有复述图标', detail: '' });
       if (document.querySelector('#main .qa[data-qa="zz-r1"] .a-meta')) out.push({ where: '模型角标', kind: '没有写模型的旧问答不该硬显示角标', detail: '' });
+      if (!document.getElementById('btn-quiz').hidden) out.push({ where: '考考我', kind: '复述页上不该显示「考考我」按钮', detail: '' });
       if (!document.querySelector('#main .qa[data-qa="zz-r1"] .retry.retry-solo')) out.push({ where: '重答', kind: '复述页的回答缺少重答图标', detail: '' });
       const keeps = document.querySelectorAll('#main .qa[data-qa="zz-r1"] .keep');
       if (keeps.length !== 2) out.push({ where: '复述页', kind: '复述页里每张自己画的图都要能收进思维模型', detail: '有 ' + keeps.length + ' 个' });
@@ -616,6 +617,7 @@ const runner = `<script>
       if (!document.querySelector('#main .rt-list .rt-card[data-go="zz-rt"]')) out.push({ where: '复述合集', kind: '合集里没有这次复述', detail: '' });
       if (!document.getElementById('ask-form').hidden) out.push({ where: '复述合集', kind: '合集页上还有输入框', detail: '' });
       if (!document.getElementById('btn-retells').classList.contains('on')) out.push({ where: '复述合集', kind: '在合集页上，顶栏的「复述」没标出来', detail: '' });
+      if (!document.getElementById('btn-quiz').hidden) out.push({ where: '考考我', kind: '复述合集页上不该显示「考考我」按钮', detail: '' });
       checkStream('复述合集');
       const c = document.querySelector('.rt-card[data-go="zz-rt"]');
       if (c) c.click();
@@ -758,6 +760,103 @@ const runner = `<script>
       if (mbody.scrollWidth > mbody.clientWidth + 2) out.push({ where: '资料', kind: '资料弹窗内容横向溢出', detail: mbody.scrollWidth + '>' + mbody.clientWidth });
       document.getElementById('modal-close').click();
       if (!modal.hidden) out.push({ where: '资料', kind: '点关闭没关上资料弹窗', detail: '' });
+      // 顶栏「考考我」按钮检查（当前页有普通问答时显示）
+      const quizBtn = document.getElementById('btn-quiz');
+      if (!quizBtn || quizBtn.hidden || quizBtn.offsetParent === null) { out.push({ where: '考考我', kind: '有普通问答的页顶栏没显示「考考我」', detail: '' }); }
+      else {
+        if (quizBtn.textContent.trim() !== '考考我') out.push({ where: '考考我', kind: '按钮文字不是「考考我」', detail: quizBtn.textContent });
+        const qbr = quizBtn.getBoundingClientRect();
+        if (qbr.right > innerWidth + 1 || qbr.left < -1) out.push({ where: '考考我', kind: '「考考我」按钮超出了窗口', detail: Math.round(qbr.left) + ',' + Math.round(qbr.right) + '/' + innerWidth });
+      }
+      // 小测弹窗 DOM 与交互冒烟检验
+      window.dispatchEvent(new CustomEvent('vl:probe-quiz', {
+        detail: {
+          title: 'TCP 握手推演小测',
+          questions: [
+            { id: 'z1', kind: 'single', text: '如果第三次挥手/握手丢包了，哪一方会最先发现异常？', options: [{ id: 'a', label: '客户端' }, { id: 'b', label: '服务端' }, { id: 'c', label: '不确定，想看讲解' }] },
+            { id: 'z2', kind: 'short', text: '用一个具体例子说明为什么两次握手不够用。' },
+          ],
+        },
+      }));
+      if (modal.hidden) { out.push({ where: '考考我', kind: '小测弹窗没打开', detail: '' }); return; }
+      const qOpts = modal.querySelectorAll('.quiz-opt[data-quiz-q="z1"]');
+      if (qOpts.length !== 3) out.push({ where: '考考我', kind: '小测单选选项数量不对', detail: String(qOpts.length) });
+      else {
+        qOpts[0].click();
+        if (!qOpts[0].classList.contains('on')) out.push({ where: '考考我', kind: '点小测选项没高亮', detail: '' });
+        qOpts[1].click();
+        if (qOpts[0].classList.contains('on') || !qOpts[1].classList.contains('on')) out.push({ where: '考考我', kind: '切换单选选项状态不对', detail: '' });
+      }
+      const unsureBtn = modal.querySelector('[data-quiz-unsure="z2"]');
+      if (unsureBtn) {
+        unsureBtn.click();
+        const ta = modal.querySelector('[data-quiz-text="z2"]');
+        if (!ta || !ta.value.includes('不确定')) out.push({ where: '考考我', kind: '点「不确定，想看讲解」没填入输入框', detail: '' });
+      }
+      const qmbr = mb.getBoundingClientRect();
+      if (qmbr.left < -1 || qmbr.right > innerWidth + 1 || qmbr.top < -1 || qmbr.bottom > innerHeight + 1) {
+        out.push({ where: '考考我', kind: '小测弹窗超出了窗口', detail: Math.round(qmbr.width) + 'x' + Math.round(qmbr.height) });
+      }
+      if (mbody.scrollWidth > mbody.clientWidth + 2) out.push({ where: '考考我', kind: '小测弹窗横向溢出', detail: mbody.scrollWidth + '>' + mbody.clientWidth });
+      const qCancel = document.getElementById('quiz-cancel');
+      if (qCancel) qCancel.click();
+      if (!modal.hidden) out.push({ where: '考考我', kind: '点取消没关上小测弹窗', detail: '' });
+    },
+    () => {
+      // 开题摸底卡片 DOM 样式与交互冒烟检验（第 1 轮：单选、多选、文本与 3 个操作按钮）
+      window.dispatchEvent(new CustomEvent('vl:probe-intake', {
+        detail: {
+          q: '我想搞懂浏览器输入网址后发生了什么',
+          round: 1,
+          maxRounds: 3,
+          summary: '',
+          ready: false,
+          questions: [
+            { id: 'q1', kind: 'single', text: '你希望学到什么深度？', hint: '选最接近的一项就行', options: [{ id: 'a', label: '先懂大概流程' }, { id: 'b', label: '能对着抓包排查问题' }, { id: 'c', label: '不确定 / 没接触过' }] },
+            { id: 'q2', kind: 'multi', text: '下面哪些概念你已经有点印象？（可多选）', options: [{ id: 'a', label: 'DNS 解析' }, { id: 'b', label: 'TCP 握手' }, { id: 'c', label: '都不太确定' }] },
+            { id: 'q3', kind: 'text', text: '有没有一个你一直想不通的具体现象？' },
+          ],
+        },
+      }));
+      const card = document.getElementById('intake-card');
+      if (!card) { out.push({ where: '摸底卡片', kind: '没画出摸底卡片', detail: '' }); return; }
+      if (!document.getElementById('btn-quiz').hidden) out.push({ where: '摸底卡片', kind: '空页摸底时顶栏不该显示「考考我」', detail: '' });
+      if (!document.getElementById('ask-form').hidden) out.push({ where: '摸底卡片', kind: '显示摸底卡片时底部输入框没隐藏', detail: '' });
+      const box = document.getElementById('stream-scroll');
+      if (box.scrollWidth > box.clientWidth + 2) out.push({ where: '摸底卡片', kind: '摸底卡片横向溢出', detail: box.scrollWidth + '>' + box.clientWidth });
+      layout('摸底卡片');
+      pageScroll('摸底卡片');
+      const sOpts = card.querySelectorAll('.intake-opt[data-intake-q="q1"]');
+      sOpts[0].click();
+      sOpts[1].click();
+      if (sOpts[0].classList.contains('on') || !sOpts[1].classList.contains('on')) out.push({ where: '摸底卡片', kind: '单选胶囊切换不对', detail: '' });
+      const mOpts = card.querySelectorAll('.intake-opt[data-intake-q="q2"]');
+      mOpts[0].click();
+      mOpts[1].click();
+      if (!mOpts[0].classList.contains('on') || !mOpts[1].classList.contains('on')) out.push({ where: '摸底卡片', kind: '多选胶囊无法同时选中', detail: '' });
+      mOpts[0].click();
+      if (mOpts[0].classList.contains('on')) out.push({ where: '摸底卡片', kind: '多选胶囊再点一次没取消', detail: '' });
+      for (const bid of ['intake-start', 'intake-more', 'intake-skip']) {
+        const b = document.getElementById(bid);
+        if (!b || b.offsetParent === null) out.push({ where: '摸底卡片', kind: '缺少按钮 ' + bid, detail: '' });
+        else if (b.getBoundingClientRect().right > innerWidth + 1) out.push({ where: '摸底卡片', kind: '按钮超出窗口 ' + bid, detail: '' });
+      }
+      // 第 3 轮（上限轮）：不再显示「继续追问一轮」
+      window.dispatchEvent(new CustomEvent('vl:probe-intake', {
+        detail: {
+          q: '我想搞懂浏览器输入网址后发生了什么',
+          round: 3,
+          maxRounds: 3,
+          summary: '想排查抓包问题，已了解 DNS 基本作用',
+          ready: true,
+          questions: [{ id: 'q1', kind: 'single', text: '还需要顺带讲 HTTPS 证书吗？', options: [{ id: 'a', label: '需要' }, { id: 'b', label: '先不用' }] }],
+        },
+      }));
+      if (document.getElementById('intake-more')) out.push({ where: '摸底卡片', kind: '第 3 轮仍显示「继续追问一轮」', detail: '' });
+      // 加载中状态：带「取消并直接讲」且不溢出
+      window.dispatchEvent(new CustomEvent('vl:probe-intake', { detail: { q: '测试加载中', round: 1, maxRounds: 3, loading: true } }));
+      if (!document.getElementById('intake-skip')) out.push({ where: '摸底卡片', kind: '加载状态缺少「取消并直接讲」按钮', detail: '' });
+      if (box.scrollWidth > box.clientWidth + 2) out.push({ where: '摸底卡片', kind: '加载状态横向溢出', detail: '' });
     },
   ];
   let i = 0;
@@ -785,7 +884,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=20000', '--dump-dom', 'file://' + file],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${size}`, '--virtual-time-budget=25000', '--dump-dom', 'file://' + file],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);
