@@ -3362,13 +3362,13 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   function closeEnginePop() {
     if ($('epop').hidden) return;
     $('epop').hidden = true;
-    applyTheme((S.engine && S.engine.theme) || 'auto');
+    applyTheme((S.engine && S.engine.theme) || 'auto', false);
   }
   $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
   $('epop').addEventListener('click', (e) => { e.stopPropagation(); });
   $('ep-theme').addEventListener('change', () => {
     epThemeDraft = normalizeTheme($('ep-theme').value);
-    applyTheme(epThemeDraft);
+    applyTheme(epThemeDraft, false);
   });
   $('ep-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eb]');

@@ -641,13 +641,13 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   function closeEnginePop() {
     if ($('epop').hidden) return;
     $('epop').hidden = true;
-    applyTheme(engineSettings.theme);
+    applyTheme(engineSettings.theme, false);
   }
   $('btn-engine').addEventListener('click', (e) => { e.stopPropagation(); if ($('epop').hidden) openEnginePop(); else closeEnginePop(); });
   $('epop').addEventListener('click', (e) => { e.stopPropagation(); });
   $('ep-theme').addEventListener('change', () => {
     epThemeDraft = normalizeTheme($('ep-theme').value);
-    applyTheme(epThemeDraft);
+    applyTheme(epThemeDraft, false);
   });
   $('ep-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eb]');

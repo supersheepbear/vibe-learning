@@ -7,7 +7,6 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import {
   STYLES,
-  VALID_STYLES,
   isValidStyle,
   normalizeStyle,
   styleLabel,
@@ -24,8 +23,10 @@ import {
   buildFrontmatter,
   resolveNotesDir,
   allocateNoteStem,
+  saveNoteAssets,
   saveNoteToDisk,
   listProjectNotes,
+  noteBelongsToProject,
   safeNoteFile,
   isValidNoteFilename,
 } from '../notes.mjs';
@@ -33,7 +34,7 @@ import { VALID_THEMES, normalizeSettings, validateSettingsPatch, mergeSettingsPa
 import { buildIntakePrompt, buildQuizPrompt } from '../intake.mjs';
 
 test('STYLES 校验、styleNote 限制与提示词组装', () => {
-  assert.deepEqual(VALID_STYLES, ['direct', '3b1b', 'feynman', 'socratic', 'textbook', 'engineering']);
+  assert.deepEqual(Object.keys(STYLES), ['direct', '3b1b', 'feynman', 'socratic', 'textbook', 'engineering']);
   assert.equal(isValidStyle('3b1b'), true);
   assert.equal(isValidStyle('toString'), false);
   assert.equal(isValidStyle('unknown'), false);
@@ -93,6 +94,21 @@ test('sanitizeSvgForExport 与 prefixSvgIds：剥离脚本/外链并重写 id �
   assert.ok(prefixed.includes('id="fig1-arrow"'));
   assert.ok(prefixed.includes('url(#fig1-arrow)'));
   assert.ok(prefixed.includes('href="#fig1-arrow"'));
+
+  // 多自闭合兄弟图形保留 /> 与 xmlns
+  const multiSelf = '<svg viewBox="0 0 200 100"><rect x="10" y="10" width="40" height="40"/><circle cx="100" cy="50" r="20"/><text x="100" y="90">Hello</text></svg>';
+  const cleanMulti = sanitizeSvgForExport(multiSelf);
+  assert.ok(cleanMulti.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(cleanMulti.includes('<rect x="10" y="10" width="40" height="40"/>'));
+  assert.ok(cleanMulti.includes('<circle cx="100" cy="50" r="20"/>'));
+  assert.ok(cleanMulti.includes('<text x="100" y="90">Hello</text>'));
+
+  // 嵌套绕过、属性引号内带 > 与实体编码协议拦截
+  const bypass = '<svg viewBox="0 0 200 100"><scr<style></style>ipt>window.__XSS=1</scr<style></style>ipt><ifra<meta>me src="https://evil.com"></ifra<meta>me><rect title="a>b" x="1" y="2" width="10" height="10"/><use href="&#106;avascript:alert(1)"/></svg>';
+  const cleanBypass = sanitizeSvgForExport(bypass);
+  assert.ok(!/<script|<iframe|<meta|<style/i.test(cleanBypass));
+  assert.ok(!/window\.__XSS|evil\.com|javascript:/i.test(cleanBypass));
+  assert.ok(cleanBypass.includes('<rect title="a&gt;b" x="1" y="2" width="10" height="10"/>'));
 });
 
 test('applyMarksToText：下标匹配、原文兜底、重叠合并与越界跳过', () => {
@@ -224,6 +240,10 @@ test('buildAiNotePrompt 与 extractMarkdownFromAi：不传 SVG 原文、引用�
 
   const extracted = extractMarkdownFromAi('```markdown\n# 整理标题\n\n正文\n```', '---\ntitle: "x"\n---');
   assert.ok(extracted.startsWith('---\ntitle: "x"\n---\n\n# 整理标题'));
+
+  // AI 自带 frontmatter 但缺少 slug: 时自动补齐，且保留 AI 原有字段
+  const customFm = extractMarkdownFromAi('---\ntitle: "自定义标题"\ntags: [demo]\n---\n\n# 正文', '---\nslug: "proj-2"\n---', 'proj-2');
+  assert.match(customFm, /^---\nslug: "proj-2"\ntitle: "自定义标题"\ntags: \[demo\]\n---/);
 });
 
 test('notes/ 落盘、重名序号、路径穿越拦截、符号链接拒绝与项目隔离列表', (t) => {
@@ -266,18 +286,36 @@ test('notes/ 落盘、重名序号、路径穿越拦截、符号链接拒绝与�
   assert.equal(s2.assetsCount, 0);
   assert.equal(fs.existsSync(path.join(notesDir, `${stem2}.assets`)), false);
 
-  // 另一相近前缀项目 tcp-2 不应混入 tcp 的列表
-  saveNoteToDisk({
+  // 另一相近前缀项目 tcp-2（含自定义无原生头经 extractMarkdownFromAi 补齐 slug）不应混入 tcp 的列表
+  const customMd = extractMarkdownFromAi('---\ntitle: "别的自定义"\n---\n\n# 别的', '', 'tcp-2');
+  const tcp2Note = saveNoteToDisk({
     notesDir,
     slug: 'tcp-2',
     title: '别的项目',
     ext: '.md',
-    content: buildFrontmatter({ title: '别的', slug: 'tcp-2', scope: 'page' }) + '\n\n# 别的',
+    content: customMd,
   });
+  assert.equal(noteBelongsToProject(tcp2Note.absPath, tcp2Note.file, 'tcp-2'), true);
+  assert.equal(noteBelongsToProject(tcp2Note.absPath, tcp2Note.file, 'tcp'), false);
+
+  // 无元数据头的 legacy 文件：tcp 绝不误匹配 tcp-2-*
+  const legacyNoMeta = path.join(notesDir, '2026-11-27-tcp-2-legacy.md');
+  fs.writeFileSync(legacyNoMeta, '# legacy');
+  assert.equal(noteBelongsToProject(legacyNoMeta, '2026-11-27-tcp-2-legacy.md', 'tcp'), false);
 
   const tcpNotes = listProjectNotes(notesDir, 'tcp');
   assert.equal(tcpNotes.length, 2);
   assert.ok(tcpNotes.every((n) => n.file.startsWith('2026-11-27-tcp-TCP')));
+
+  // saveNoteAssets 中途失败时回滚已写入的临时配图与空目录
+  assert.throws(() => saveNoteAssets({
+    notesDir,
+    assets: [
+      { relPath: 'rollback.assets/fig-1.svg', content: '<svg/>' },
+      { relPath: '../escape.svg', content: '<svg/>' },
+    ],
+  }));
+  assert.equal(fs.existsSync(path.join(notesDir, 'rollback.assets')), false);
 
   // 非法附件路径拦截
   assert.throws(() => saveNoteToDisk({
@@ -447,7 +485,12 @@ if (mode === 'ai-note-ok') {
   assert.equal(okTheme.status, 200);
   assert.equal(JSON.parse(okTheme.text).settings.theme, 'paper');
 
-  // 3. /api/quiz 注入风格
+  // 3. /api/quiz 参数校验与风格注入
+  const badQuizStyle = await rawReq({ port, method: 'POST', reqPath: `/${slug}/api/quiz`, headers: originHeaders, body: JSON.stringify({ qas: [{ q: 'x', summary: 'y' }], style: 'bad' }) });
+  assert.equal(badQuizStyle.status, 400);
+  const badQuizNote = await rawReq({ port, method: 'POST', reqPath: `/${slug}/api/quiz`, headers: originHeaders, body: JSON.stringify({ qas: [{ q: 'x', summary: 'y' }], styleNote: 'x'.repeat(161) }) });
+  assert.equal(badQuizNote.status, 400);
+
   fs.writeFileSync(modeFile, 'quiz-ok');
   const qRes = await rawReq({ port, method: 'POST', reqPath: `/${slug}/api/quiz`, headers: originHeaders, body: JSON.stringify({ qas: [{ q: '虚拟节点有啥用', summary: '防倾斜' }] }) });
   assert.equal(qRes.status, 200);
@@ -536,4 +579,10 @@ if (mode === 'ai-note-ok') {
 
   const missingRes = await rawReq({ port, reqPath: `/${slug}/api/note-download?file=not-here.md`, headers: { Host: `127.0.0.1:${port}` } });
   assert.equal(missingRes.status, 404);
+
+  // 7. 跨项目隔离：用另一项目的 slug 下载或预览当前项目的笔记一律返回 404
+  const crossDl = await rawReq({ port, reqPath: `/${newSlug}/api/note-download?file=${encodeURIComponent(mdJson.file)}`, headers: { Host: `127.0.0.1:${port}` } });
+  assert.equal(crossDl.status, 404);
+  const crossPrev = await rawReq({ port, reqPath: `/${newSlug}/api/note-download?file=${encodeURIComponent(mdJson.file)}&preview=1`, headers: { Host: `127.0.0.1:${port}` } });
+  assert.equal(crossPrev.status, 404);
 });

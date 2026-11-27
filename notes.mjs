@@ -41,8 +41,6 @@ export const STYLES = {
   },
 };
 
-export const VALID_STYLES = Object.keys(STYLES);
-
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -93,44 +91,142 @@ export function styleInstruction(style, styleNote = '') {
 
 // ---------- SVG 静态安全清理 ----------
 
+const SVG_TAG_ALLOW = new Map([
+  'svg', 'g', 'defs', 'marker', 'linearGradient', 'radialGradient', 'stop',
+  'clipPath', 'mask', 'pattern', 'symbol', 'use',
+  'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path',
+  'text', 'tspan', 'textPath', 'title', 'desc',
+].map((t) => [t.toLowerCase(), t]));
+
+const DANGEROUS_PAIRED_TAGS = ['script', 'style', 'foreignObject', 'iframe', 'object', 'embed', 'noscript', 'template'];
+
+function decodeBasicEntities(val) {
+  return String(val ?? '').replace(/&(#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos);/gi, (m, code) => {
+    const lc = code.toLowerCase();
+    if (lc === 'amp') return '&';
+    if (lc === 'lt') return '<';
+    if (lc === 'gt') return '>';
+    if (lc === 'quot') return '"';
+    if (lc === 'apos') return "'";
+    const num = lc.startsWith('#x') ? parseInt(lc.slice(2), 16) : parseInt(lc.slice(1), 10);
+    return Number.isFinite(num) && num > 0 && num <= 0x10ffff ? String.fromCodePoint(num) : m;
+  });
+}
+
 function stripExternalUrls(cssText) {
-  // 去掉非 #id 的 url(...) 与危险 expression() / javascript:
+  // 去掉非 #id 的 url(...) 与危险 expression() / javascript: / @import
   return String(cssText)
     .replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (full, d1, d2, d3) => {
-      const target = (d1 ?? d2 ?? d3 ?? '').trim();
+      const target = decodeBasicEntities(d1 ?? d2 ?? d3 ?? '').trim();
       return target.startsWith('#') ? full : 'none';
     })
     .replace(/expression\s*\([^)]*\)/gi, '')
+    .replace(/@import\b[^;]*(;|$)/gi, '')
     .replace(/javascript\s*:/gi, '');
 }
 
-function cleanSvgTagAttrs(attrText) {
+const DANGEROUS_SET = new Set(DANGEROUS_PAIRED_TAGS.map((t) => t.toLowerCase()));
+
+function stripDangerousPairedBlocks(input) {
+  let s = String(input ?? '');
+  let prev;
+  do {
+    prev = s;
+    s = s
+      .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+      .replace(/<!\[CDATA\[[\s\S]*?(?:\]\]>|$)/g, '')
+      .replace(/<\?[\s\S]*?(?:\?>|$)/g, '')
+      .replace(/<!DOCTYPE[\s\S]*?(?:>|$)/gi, '');
+    for (const tag of DANGEROUS_PAIRED_TAGS) {
+      const pairedRe = new RegExp(`<\\s*${tag}(?:\\s+(?:"[^"]*"|'[^']*'|[^>"'<])*)?>[\\s\\S]*?<\\s*\\/\\s*${tag}\\s*>`, 'gi');
+      s = s.replace(pairedRe, '');
+    }
+    // 剥离非白名单且非成对危险标签的嵌入标签（如 <meta>/<link>/<image>/<a>），
+    // 使 <ifra<meta>me> 等嵌套拼装在下一轮被成对危险标签规则整体清除
+    s = s.replace(/<(\/?)([A-Za-z][A-Za-z0-9:_-]*)((?:\s+(?:"[^"]*"|'[^']*'|[^>"'<])*)?)\s*(\/?)>/g, (full, slash, tag) => {
+      const low = tag.toLowerCase();
+      if (SVG_TAG_ALLOW.has(low) || DANGEROUS_SET.has(low)) return full;
+      return '';
+    });
+  } while (s !== prev);
+  return s;
+}
+
+function parseTagAttributes(attrSource) {
+  const attrs = [];
+  let i = 0;
+  const n = attrSource.length;
+  let selfClose = false;
+  while (i < n) {
+    while (i < n && /\s/.test(attrSource[i])) i++;
+    if (i >= n) break;
+    if (attrSource[i] === '/') {
+      let k = i + 1;
+      while (k < n && /\s/.test(attrSource[k])) k++;
+      if (k === n) { selfClose = true; break; }
+      i++;
+      continue;
+    }
+    const nameStart = i;
+    while (i < n && !/[\s=/>]/.test(attrSource[i])) i++;
+    const name = attrSource.slice(nameStart, i);
+    if (!name) { i++; continue; }
+    while (i < n && /\s/.test(attrSource[i])) i++;
+    let val;
+    if (i < n && attrSource[i] === '=') {
+      i++;
+      while (i < n && /\s/.test(attrSource[i])) i++;
+      if (i < n && (attrSource[i] === '"' || attrSource[i] === "'")) {
+        const q = attrSource[i++];
+        const vStart = i;
+        while (i < n && attrSource[i] !== q) i++;
+        val = attrSource.slice(vStart, i);
+        if (i < n && attrSource[i] === q) i++;
+      } else {
+        const vStart = i;
+        while (i < n && !/\s/.test(attrSource[i])) {
+          if (attrSource[i] === '/' && /^\s*$/.test(attrSource.slice(i + 1))) break;
+          i++;
+        }
+        val = attrSource.slice(vStart, i);
+      }
+    }
+    attrs.push({ name, val });
+  }
+  return { attrs, selfClose };
+}
+
+function formatSafeAttrs(attrs, isRootSvg) {
   const out = [];
-  // 逐个解析属性（支持双引号、单引号、无引号和布尔属性）
-  const attrRe = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let m;
-  while ((m = attrRe.exec(attrText))) {
-    const name = m[1];
+  let hasXmlns = false;
+  for (const { name, val } of attrs) {
+    if (!/^[A-Za-z_:][A-Za-z0-9:._-]*$/.test(name)) continue;
     const lower = name.toLowerCase();
-    const val = m[2] ?? m[3] ?? m[4];
-    if (/^on[a-z]/i.test(lower)) continue;
-    if (lower === 'srcdoc') continue;
+    if (/^on[a-z]/i.test(lower) || lower === 'srcdoc' || lower === 'formaction') continue;
     if (val === undefined) {
       out.push(name);
       continue;
     }
+    const decoded = decodeBasicEntities(val);
+    if (lower === 'xmlns') {
+      if (decoded.trim() !== 'http://www.w3.org/2000/svg') continue;
+      hasXmlns = true;
+    }
+    if (lower === 'xmlns:xlink' && decoded.trim() !== 'http://www.w3.org/1999/xlink') continue;
     if (lower === 'href' || lower === 'xlink:href') {
-      if (!val.trim().startsWith('#')) continue;
+      if (!decoded.trim().startsWith('#')) continue;
     }
     if (lower === 'style') {
-      const cleaned = stripExternalUrls(val);
-      out.push(`${name}="${escHtml(cleaned)}"`);
+      out.push(`${name}="${escHtml(stripExternalUrls(decoded))}"`);
       continue;
     }
-    if (/url\(\s*['"]?(?!#)/i.test(val) || /^\s*(?:javascript|data|vbscript)\s*:/i.test(val)) {
+    if (/url\(\s*['"]?(?!#)/i.test(decoded) || /^\s*(?:javascript|data|vbscript)\s*:/i.test(decoded)) {
       continue;
     }
-    out.push(`${name}="${escHtml(val)}"`);
+    out.push(`${name}="${escHtml(decoded)}"`);
+  }
+  if (isRootSvg && !hasXmlns) {
+    out.unshift('xmlns="http://www.w3.org/2000/svg"');
   }
   return out.length ? ' ' + out.join(' ') : '';
 }
@@ -138,30 +234,80 @@ function cleanSvgTagAttrs(attrText) {
 export function sanitizeSvgForExport(rawSvg) {
   const src = String(rawSvg ?? '').trim();
   if (!src) return '';
-  const start = src.search(/<svg[\s>]/i);
+  const stripped = stripDangerousPairedBlocks(src);
+  const start = stripped.search(/<svg(?:\s|>|\/)/i);
   if (start < 0) return '';
-  let s = src.slice(start);
-  const endMatch = /<\/svg\s*>/i.exec(s);
-  if (!endMatch) return '';
-  s = s.slice(0, endMatch.index + endMatch[0].length);
+  const s = stripped.slice(start);
 
-  // 移除危险标签及其内容
-  for (const tag of ['script', 'foreignObject', 'style', 'image', 'iframe', 'object', 'embed', 'link', 'meta']) {
-    s = s.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, 'gi'), '');
-    s = s.replace(new RegExp(`<${tag}\\b[^>]*\\/?>`, 'gi'), '');
+  const out = [];
+  let i = 0;
+  let svgDepth = 0;
+  let rootSeen = false;
+
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt < 0) {
+      if (svgDepth > 0) out.push(s.slice(i));
+      break;
+    }
+    if (lt > i && svgDepth > 0) {
+      out.push(s.slice(i, lt));
+    }
+    // 字符级状态机扫描当前 <...> 标签，正确跳过引号内的 > 与 /
+    let j = lt + 1;
+    let quote = null;
+    while (j < s.length) {
+      const ch = s[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      j++;
+    }
+    if (j >= s.length) break;
+
+    const rawTag = s.slice(lt + 1, j);
+    i = j + 1;
+
+    const closeMatch = /^\s*\/\s*([A-Za-z][A-Za-z0-9:_-]*)\s*$/.exec(rawTag);
+    if (closeMatch) {
+      const canon = SVG_TAG_ALLOW.get(closeMatch[1].toLowerCase());
+      if (canon && svgDepth > 0) {
+        out.push(`</${canon}>`);
+        if (canon === 'svg') {
+          svgDepth--;
+          if (svgDepth === 0) break;
+        }
+      }
+      continue;
+    }
+
+    const openMatch = /^\s*([A-Za-z][A-Za-z0-9:_-]*)([\s\S]*)$/.exec(rawTag);
+    if (!openMatch) continue;
+    const canon = SVG_TAG_ALLOW.get(openMatch[1].toLowerCase());
+    if (!canon) continue;
+    if (!rootSeen && canon !== 'svg') continue;
+
+    const { attrs, selfClose } = parseTagAttributes(openMatch[2]);
+    const isRootSvg = !rootSeen && canon === 'svg';
+    const attrStr = formatSafeAttrs(attrs, isRootSvg);
+    out.push(`<${canon}${attrStr}${selfClose ? '/>' : '>'}`);
+    if (canon === 'svg') {
+      rootSeen = true;
+      if (selfClose) {
+        if (svgDepth === 0) break;
+      } else {
+        svgDepth++;
+      }
+    }
   }
-  // 去掉 <a> 包裹标签但保留内部可见文字
-  s = s.replace(/<\/?a\b[^>]*>/gi, '');
 
-  // 逐标签清理危险属性（事件属性、外链 href、外部 url()）
-  s = s.replace(/<(\/?)([A-Za-z][A-Za-z0-9:_-]*)([^>]*)(\/?)>/g, (_, slash, tag, attrs, selfClose) => {
-    if (slash) return `</${tag}>`;
-    const cleanedAttrs = cleanSvgTagAttrs(attrs);
-    return `<${tag}${cleanedAttrs}${selfClose ? '/' : ''}>`;
-  });
-
-  if (!/^<svg[\s>]/i.test(s) || !/<\/svg>$/i.test(s)) return '';
-  return s;
+  const res = out.join('');
+  if (!/^<svg[\s>]/i.test(res) || (!/<\/svg>$/i.test(res) && !/^<svg[^>]*\/>$/i.test(res))) return '';
+  return res;
 }
 
 // 为 SVG 内所有 id 及 #id 引用加上前缀，避免离线 HTML 里多张图 id 冲突
@@ -1050,13 +1196,24 @@ export function buildAiNotePrompt({ spec = '', topic = {}, qas = [], scope = 'pa
   return parts.join('\n\n');
 }
 
-export function extractMarkdownFromAi(rawText, frontmatter) {
+export function extractMarkdownFromAi(rawText, frontmatter, slug = '') {
   let text = String(rawText ?? '').trim();
   const fenced = /^```(?:markdown|md)?\s*\n([\s\S]*?)\n```\s*$/i.exec(text);
   if (fenced) text = fenced[1].trim();
   if (!text) return '';
-  if (/^---\r?\n[\s\S]*?\r?\n---\r?\n/.test(text)) {
-    return text + '\n';
+  let resolvedSlug = str(slug);
+  if (!resolvedSlug && str(frontmatter)) {
+    const fmSlug = /\nslug:\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s\r\n]+))/.exec('\n' + frontmatter);
+    if (fmSlug) resolvedSlug = fmSlug[1] ?? fmSlug[2] ?? fmSlug[3] ?? '';
+  }
+  const fmMatch = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$/.exec(text);
+  if (fmMatch) {
+    let fmBody = fmMatch[1];
+    const body = fmMatch[2] ?? '';
+    if (resolvedSlug && !/^slug\s*:/m.test(fmBody)) {
+      fmBody = `slug: ${JSON.stringify(resolvedSlug)}\n${fmBody}`;
+    }
+    return `---\n${fmBody}\n---\n${body ? body : ''}`.replace(/\n*$/, '\n');
   }
   return frontmatter ? `${frontmatter}\n\n${text}\n` : `${text}\n`;
 }
@@ -1144,19 +1301,32 @@ export function saveNoteAssets({ notesDir, assets = [] }) {
   fs.mkdirSync(notesDir, { recursive: true });
   const notesDirReal = fs.realpathSync(notesDir);
   const written = [];
-  for (const a of assets) {
-    if (!a || typeof a.relPath !== 'string' || typeof a.content !== 'string') continue;
-    const assetAbs = assertSafeAssetRelPath(notesDirReal, a.relPath);
-    const parentDir = path.dirname(assetAbs);
-    fs.mkdirSync(parentDir, { recursive: true });
-    const parentReal = fs.realpathSync(parentDir);
-    if (!parentReal.startsWith(notesDirReal + path.sep)) {
-      throw new Error('附件目录存在越界符号链接');
+  const createdDirs = [];
+  try {
+    for (const a of assets) {
+      if (!a || typeof a.relPath !== 'string' || typeof a.content !== 'string') continue;
+      const assetAbs = assertSafeAssetRelPath(notesDirReal, a.relPath);
+      const parentDir = path.dirname(assetAbs);
+      const dirExisted = fs.existsSync(parentDir);
+      fs.mkdirSync(parentDir, { recursive: true });
+      if (!dirExisted) createdDirs.push(parentDir);
+      const parentReal = fs.realpathSync(parentDir);
+      if (!parentReal.startsWith(notesDirReal + path.sep)) {
+        throw new Error('附件目录存在越界符号链接');
+      }
+      atomicWriteFile(assetAbs, a.content);
+      written.push(assetAbs);
     }
-    atomicWriteFile(assetAbs, a.content);
-    written.push(assetAbs);
+    return written;
+  } catch (err) {
+    cleanupNoteAssets(written);
+    for (const d of createdDirs.reverse()) {
+      try {
+        if (fs.existsSync(d) && !fs.readdirSync(d).length) fs.rmdirSync(d);
+      } catch { /* ignore */ }
+    }
+    throw err;
   }
-  return written;
 }
 
 export function cleanupNoteAssets(writtenPaths) {
@@ -1195,7 +1365,13 @@ export function saveNoteToDisk({ notesDir, slug, title, ext = '.md', stem, conte
   }
 
   atomicWriteFile(absPath, String(content ?? ''));
-  const writtenAssets = saveNoteAssets({ notesDir: notesDirReal, assets });
+  let writtenAssets;
+  try {
+    writtenAssets = saveNoteAssets({ notesDir: notesDirReal, assets });
+  } catch (err) {
+    try { fs.rmSync(absPath, { force: true }); } catch { /* ignore */ }
+    throw err;
+  }
 
   const st = fs.statSync(absPath);
   return {
@@ -1243,12 +1419,14 @@ export function safeNoteFile(notesDir, relName) {
 function readMetaSlug(filePath, ext) {
   try {
     const fd = fs.openSync(filePath, 'r');
-    const buf = Buffer.alloc(1024);
+    const buf = Buffer.alloc(4096);
     const n = fs.readSync(fd, buf, 0, buf.length, 0);
     fs.closeSync(fd);
     const head = buf.subarray(0, n).toString('utf8');
     if (ext === '.md') {
-      const m = /^---\r?\n[\s\S]*?\nslug:\s*(?:"([^"]+)"|'([^']+)'|([^\s\r\n]+))/.exec(head);
+      const fm = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(head);
+      if (!fm) return '';
+      const m = /(?:^|\r?\n)slug:\s*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s\r\n]+))/.exec(fm[1]);
       return m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
     }
     const m = /<meta\s+name=["']vl-slug["']\s+content=["']([^"']*)["']/i.exec(head);
@@ -1256,6 +1434,20 @@ function readMetaSlug(filePath, ext) {
   } catch {
     return '';
   }
+}
+
+export function noteBelongsToProject(absPath, fileName, slug) {
+  if (!str(slug)) return false;
+  const ext = path.extname(fileName).toLowerCase();
+  const metaSlug = readMetaSlug(absPath, ext);
+  if (metaSlug) {
+    return metaSlug === slug;
+  }
+  const safeSlug = sanitizeSlugPart(slug);
+  const esc = safeSlug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 无元数据头时的严格兜底匹配：避免 proj 误匹配 proj-2-*
+  const fallbackRe = new RegExp(`^\\d{4}-\\d{2}-\\d{2}-${esc}(?:\\.[^.]+$|-(?:\\d+\\.[^.]+$|[^0-9\\s]))`);
+  return fallbackRe.test(fileName);
 }
 
 export function listProjectNotes(notesDir, slug) {
@@ -1266,8 +1458,6 @@ export function listProjectNotes(notesDir, slug) {
   } catch {
     return [];
   }
-  const safeSlug = sanitizeSlugPart(slug);
-  const namePrefixRe = new RegExp(`^\\d{4}-\\d{2}-\\d{2}-${safeSlug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:-|\\.|$)`);
   const out = [];
 
   for (const e of entries) {
@@ -1275,13 +1465,8 @@ export function listProjectNotes(notesDir, slug) {
     if (!isValidNoteFilename(e.name)) continue;
     const real = safeNoteFile(notesDir, e.name);
     if (!real) continue;
+    if (!noteBelongsToProject(real, e.name, slug)) continue;
     const ext = path.extname(e.name).toLowerCase();
-    const metaSlug = readMetaSlug(real, ext);
-    if (metaSlug) {
-      if (metaSlug !== slug && metaSlug !== safeSlug) continue;
-    } else if (!namePrefixRe.test(e.name)) {
-      continue;
-    }
     try {
       const st = fs.statSync(real);
       out.push({

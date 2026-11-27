@@ -34,6 +34,7 @@ import {
   cleanupNoteAssets,
   saveNoteToDisk,
   listProjectNotes,
+  noteBelongsToProject,
   safeNoteFile,
   isValidNoteFilename,
   countQasForScope,
@@ -238,7 +239,7 @@ async function handle(req, res) {
     case 'POST note-export':
       return handleNoteExport(req, res, dir, slug);
     case 'GET note-download':
-      return handleNoteDownload(req, res, p);
+      return handleNoteDownload(req, res, slug, p);
     case 'GET topic':
       return json(res, 200, { topic: readJson(path.join(dir, 'topic.json')) });
     case 'GET doc': {
@@ -650,6 +651,13 @@ async function handleQuiz(req, res, dir) {
   if ('depth' in (body || {}) && body.depth !== undefined && !isValidDepth(body.depth)) {
     return json(res, 400, { error: 'depth', message: 'depth 只能是 simple、standard 或 deep' });
   }
+  if ('style' in (body || {}) && body.style !== undefined && !isValidStyle(body.style)) {
+    return json(res, 400, { error: 'style', message: '未知讲解风格' });
+  }
+  const styleNoteCheck = validateStyleNote(body?.styleNote);
+  if (!styleNoteCheck.ok) {
+    return json(res, 400, { error: 'styleNote', message: styleNoteCheck.error });
+  }
   if (!Array.isArray(body?.qas) || !body.qas.length || body.qas.length > 8) return json(res, 400, { error: 'qas' });
   const cleanQas = [];
   let totalChars = 0;
@@ -670,7 +678,7 @@ async function handleQuiz(req, res, dir) {
     qas: cleanQas,
     depth: body?.depth ?? topic?.depth,
     style: body?.style ?? topic?.style,
-    styleNote: body?.styleNote ?? topic?.styleNote,
+    styleNote: body?.styleNote !== undefined ? styleNoteCheck.value : topic?.styleNote,
   });
   const run = runAgent({ prompt, cwd: dir, tools: 'none' });
   let closed = false;
@@ -779,7 +787,7 @@ async function handleNoteExport(req, res, dir, slug) {
     styleNote: topic.styleNote,
     depth: topic.depth,
   });
-  const mdOut = extractMarkdownFromAi(r.text, fm);
+  const mdOut = extractMarkdownFromAi(r.text, fm, topic.slug || slug);
   if (!mdOut) {
     cleanupNoteAssets(writtenTempAssets);
     return json(res, 502, { error: 'bad_format', message: 'AI 没有返回有效笔记内容，再试一次。', backend: r.backend });
@@ -802,11 +810,11 @@ async function handleNoteExport(req, res, dir, slug) {
   });
 }
 
-function handleNoteDownload(req, res, p) {
+function handleNoteDownload(req, res, slug, p) {
   const name = p.get('file');
   if (!isValidNoteFilename(name)) return json(res, 400, { error: 'path', message: '非法文件名' });
   const real = safeNoteFile(NOTES_DIR, name);
-  if (!real) return json(res, 404, { error: 'not_found' });
+  if (!real || !noteBelongsToProject(real, path.basename(real), slug)) return json(res, 404, { error: 'not_found' });
   let st;
   try { st = fs.statSync(real); } catch { return json(res, 404, { error: 'not_found' }); }
   if (!st.isFile()) return json(res, 404, { error: 'not_found' });
